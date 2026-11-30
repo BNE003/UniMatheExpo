@@ -3,8 +3,8 @@
  * Farben, Manrope-Schrift, bewegter Hintergrund, Kopfzeile mit Schrittanzeige und der Weiter-Knopf.
  * Das Onboarding ist wie in iOS immer hell (onboardingCanvas = Weiß).
  */
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { createContext, useContext, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -101,18 +101,29 @@ export function GlowCircle({ size, offsetY, offsetX = 0, opacity = 0.1 }: { size
   );
 }
 
-/** „Schritt n von m“ und die Kapsel „Onboarding“. */
+/** Überspringt den Rest des Onboardings; nicht gesetzt auf der letzten Seite. */
+export const OnboardingSkipContext = createContext<(() => void) | undefined>(undefined);
+
+/** „Schritt n von m“ und rechts der Knopf „Überspringen“. */
 export function OnboardingHeader({ step, total, lang }: { step: number; total: number; lang: Lang }) {
   const { compact } = useLayout();
+  const skip = useContext(OnboardingSkipContext);
   return (
     <View style={{ gap: 16 }}>
       <View style={styles.headerRow}>
         <Text style={[obFont(compact ? 14 : 16, 'medium'), { color: ob.grayStrong }]}>
           {lang === 'en' ? `Step ${step} of ${total}` : `Schritt ${step} von ${total}`}
         </Text>
-        <View style={styles.capsule}>
-          <Text style={[obFont(compact ? 13 : 15, 'semibold'), { color: ob.ink }]}>Onboarding</Text>
-        </View>
+        {skip ? (
+          <Pressable accessibilityRole="button" onPress={skip} hitSlop={8} style={({ pressed }) => [styles.capsule, pressed && { opacity: 0.6 }]}>
+            <Text style={[obFont(compact ? 13 : 15, 'semibold'), { color: ob.ink }]}>{lang === 'en' ? 'Skip' : 'Überspringen'}</Text>
+          </Pressable>
+        ) : (
+          // Platzhalter in Knopfhöhe, damit die Kopfzeile auf der letzten Seite nicht springt
+          <View style={[styles.capsule, { opacity: 0 }]} pointerEvents="none">
+            <Text style={obFont(compact ? 13 : 15, 'semibold')}> </Text>
+          </View>
+        )}
       </View>
       <View style={styles.progress}>
         {Array.from({ length: Math.max(total, 1) }, (_, i) => (
@@ -204,6 +215,8 @@ export function OnboardingPage({
       ) : (
         <View style={{ flex: 1, paddingBottom: (compact ? 120 : 136) + (footnote ? 30 : 0) + insets.bottom }}>{content}</View>
       )}
+      {/* Fester Streifen hinter der Statusleiste, damit gescrollter Inhalt nicht unter Uhr und Symbolen liegt */}
+      <View pointerEvents="none" style={[styles.statusScrim, { height: insets.top }]} />
       <View style={styles.bottom} pointerEvents="box-none">
         <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
           <Defs>
@@ -284,5 +297,6 @@ const styles = StyleSheet.create({
     ...shadow(10, 0.24, 5, ob.blue),
   },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  statusScrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: ob.canvas },
   footnote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

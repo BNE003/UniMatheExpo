@@ -29,6 +29,7 @@ html, body {
   background: transparent;
   -webkit-text-size-adjust: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {

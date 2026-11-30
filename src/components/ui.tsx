@@ -3,9 +3,11 @@
  */
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IconName } from '@/content/icons';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -31,6 +33,8 @@ export function PressableScale({
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <AnimatedPressable
+      // Android: Eindrücken erst nach kurzer Verzögerung, damit Karten beim Scrollen nicht zucken
+      unstable_pressDelay={Platform.OS === 'android' ? 90 : undefined}
       {...props}
       style={[style, animated]}
       onPressIn={(e) => {
@@ -70,6 +74,21 @@ export function ScreenBackground({ variant = 'home' }: { variant?: 'home' | 'sub
         <Circle cx="80" cy="140" r="30" fill={withAlpha(colors.purple, variant === 'home' ? 0.05 : 0.03)} />
       </Svg>
     </View>
+  );
+}
+
+/**
+ * Fester Streifen hinter der Statusleiste (Android zeichnet randlos): Gescrollter Inhalt läuft
+ * darunter durch statt durch Uhr und Symbole. Als letztes Kind über die ScrollView legen.
+ */
+export function StatusBarScrim({ color }: { color?: string }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: color ?? colors.background }}
+    />
   );
 }
 

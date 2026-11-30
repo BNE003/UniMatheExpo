@@ -25,7 +25,7 @@ import { loadExamDate, loadExamKey } from '@/storage/onboarding';
 import { withAlpha } from '@/theme/tokens';
 
 import { ContinueButton, GlowCircle, OnboardingPage, PageTitle, icon, ob, obFont, shadow, useLayout, type ScreenProps } from '../kit';
-import { DEFAULT_EXAM_KEY, dayRangeLabel, daysUntilExam, examTitle, theoryTopics, timelineRanges } from '../plan';
+import { DEFAULT_EXAM_KEY, dayRangeLabel, daysUntilExam, examTitle, examsForSubject, planTopicIds, theoryTopics, timelineRanges } from '../plan';
 
 const cont = (lang: Lang) => (lang === 'en' ? 'Continue' : 'Weiter');
 
@@ -282,34 +282,54 @@ export function StepByStepScreen({ lang, step, total, next }: ScreenProps) {
 // ---------------------------------------------------------------------------
 // 8. Persönlicher Lernplan
 
+/** Themen der Theoriephase: die Lektionen des Plans, sonst die allgemeine Themenliste des Fachs. */
+export function planTheoryTopics(examKey: string, lang: Lang): string[] {
+  const titles = planTopicIds(examKey).flatMap((id) => {
+    const topic = manifest.courses.flatMap((c) => c.topics).find((t) => t.id === id);
+    return topic ? [topic.title[lang]] : [];
+  });
+  return titles.length ? titles : theoryTopics(examKey, lang);
+}
+
 export function PlanScreen({ lang, step, total, next }: ScreenProps) {
   const { width, height, compact } = useLayout();
   const examKey = loadExamKey() ?? DEFAULT_EXAM_KEY;
   const title = examTitle(examKey, lang);
-  const days = daysUntilExam(loadExamDate());
+  const examDate = loadExamDate();
+  const hasDate = examDate !== null;
+  const days = daysUntilExam(examDate);
   const ranges = timelineRanges(days);
-  const theory = theoryTopics(examKey, lang)
+  const theory = planTheoryTopics(examKey, lang)
     .map((t) => `• ${t}`)
     .join('\n');
+  const examCount = examsForSubject(manifest.exams, examKey).length;
   const phases =
     lang === 'en'
       ? [
-          { title: 'Understand theory instead of step-by-step explanations', detail: `${theory}\n+ 6 more exam-relevant topics`, icon: icon('list.number', 'format_list_numbered') },
+          { title: 'Understand the theory step by step', detail: theory, icon: icon('list.number', 'format_list_numbered') },
           {
             title: 'Build a problem routine',
-            detail: '• 50 focused practice sessions\n• From fundamentals to exam level\n• Step-by-step solutions included',
+            detail: '• Exercises for every topic\n• From easy to exam level\n• Step-by-step solutions included',
             icon: icon('calendar.badge.clock', 'event'),
           },
-          { title: '3 real exams', detail: 'Work through 3 real exams under exam conditions.', icon: icon('doc.text.magnifyingglass', 'find_in_page') },
+          {
+            title: examCount === 1 ? '1 practice exam' : `${examCount} practice exams`,
+            detail: examCount === 1 ? 'Work through the practice exam under exam conditions.' : `Work through ${examCount} practice exams under exam conditions.`,
+            icon: icon('doc.text.magnifyingglass', 'find_in_page'),
+          },
         ]
       : [
-          { title: 'Theorie verstehen', detail: `${theory}\n+ 6 weitere prüfungsrelevante Themen`, icon: icon('list.number', 'format_list_numbered') },
+          { title: 'Theorie Schritt für Schritt verstehen', detail: theory, icon: icon('list.number', 'format_list_numbered') },
           {
             title: 'Aufgabenroutine aufbauen',
-            detail: '• 50 gezielte Übungseinheiten\n• Von Grundlagen bis Klausurniveau\n• Schritt-für-Schritt Lösungen inklusive',
+            detail: '• Übungsaufgaben zu jedem Thema\n• Von leicht bis Klausurniveau\n• Schritt-für-Schritt Lösungen inklusive',
             icon: icon('calendar.badge.clock', 'event'),
           },
-          { title: '3 echte Klausuren', detail: 'Bearbeite 3 echte Klausuren unter Prüfungsbedingungen.', icon: icon('doc.text.magnifyingglass', 'find_in_page') },
+          {
+            title: examCount === 1 ? '1 Probeklausur' : `${examCount} Probeklausuren`,
+            detail: examCount === 1 ? 'Bearbeite die Probeklausur unter Prüfungsbedingungen.' : `Bearbeite ${examCount} Probeklausuren unter Prüfungsbedingungen.`,
+            icon: icon('doc.text.magnifyingglass', 'find_in_page'),
+          },
         ];
   return (
     <OnboardingPage
@@ -320,17 +340,25 @@ export function PlanScreen({ lang, step, total, next }: ScreenProps) {
       decoration={<GlowCircle size={width * 0.76} offsetY={height * 0.16} opacity={0.11} />}>
       <Text style={[obFont(compact ? 34 : 38, 'bold'), { color: ob.ink }]}>{lang === 'en' ? 'Okay. Here is your plan.' : 'Okay. Hier ist dein Plan.'}</Text>
       <Text style={[obFont(compact ? 17 : 19, 'medium'), { color: ob.grayStrong }]}>
-        {lang === 'en' ? `Based on your exam in ${days} days, we recommend:` : `Basierend auf deiner Klausur in ${days} Tagen empfehlen wir:`}
+        {hasDate
+          ? lang === 'en'
+            ? `Based on your exam in ${days} ${days === 1 ? 'day' : 'days'}, we recommend:`
+            : `Basierend auf deiner Klausur in ${days} ${days === 1 ? 'Tag' : 'Tagen'} empfehlen wir:`
+          : lang === 'en'
+            ? `Without an exam date we plan ${days} days. You can set the date later on the home screen.`
+            : `Ohne Prüfungsdatum planen wir ${days} Tage. Das Datum kannst du später auf der Startseite festlegen.`}
       </Text>
       <View style={[styles.goalCard, { maxWidth: Math.min(width * 0.86, 340) }, shadow(10, 0.1, 5)]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={{ fontSize: 30 }}>🎯</Text>
-          <Text numberOfLines={2} style={[obFont(compact ? 24 : 26, 'bold'), { color: ob.ink, flex: 1 }]}>
+          <Text numberOfLines={3} style={[obFont(compact ? 24 : 26, 'bold'), { color: ob.ink, flex: 1 }]}>
             {lang === 'en' ? `Pass ${title} on your first attempt.` : `Bestehe ${title} im ersten Versuch.`}
           </Text>
         </View>
         <Text style={[obFont(compact ? 15 : 16, 'medium'), { color: ob.grayStrong }]}>
-          {lang === 'en' ? 'A focused path all the way to exam day.' : 'Klarer Fokus bis zum Prüfungstag.'}
+          {lang === 'en'
+            ? 'Your plan stays on the home screen with today’s step and the days left.'
+            : 'Dein Plan steht danach auf der Startseite – mit dem Schritt für heute und den verbleibenden Tagen.'}
         </Text>
       </View>
       <Text style={[obFont(compact ? 28 : 30, 'bold'), { color: ob.ink, marginTop: 6 }]}>{lang === 'en' ? 'How we get you there:' : 'So erreichen wir das:'}</Text>

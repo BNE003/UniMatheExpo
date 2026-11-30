@@ -35,20 +35,39 @@ const clone = (m: Matrix): Matrix => m.map((row) => [...row]);
 // ---------------------------------------------------------------------------
 // Zahlen
 
-/**
- * Eingabe → Zahl (MatrixCalculatorView.parseNumber). Leer → 0, Komma oder Punkt als Dezimaltrenner.
- * Zusätzlich zu iOS werden Brüche wie „1/2“ oder „-3/4“ erkannt (iOS wertet sie als 0).
- */
-export function parseNumber(value: string): number {
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const FRACTION = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\/\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/;
+
+export type InputProblem = 'invalid' | 'divisionByZero';
+
+/** Eingabe lesen: Zahl oder Grund, warum sie keine ist. */
+function readNumber(value: string): { value: number } | { problem: InputProblem } {
   const trimmed = value.trim().replaceAll(',', '.');
-  if (trimmed === '') return 0;
-  const fraction = /^([+-]?\d+(?:\.\d+)?)\s*\/\s*([+-]?\d+(?:\.\d+)?)$/.exec(trimmed);
+  if (trimmed === '') return { value: 0 };
+  const fraction = FRACTION.exec(trimmed);
   if (fraction) {
     const den = Number(fraction[2]);
-    return den === 0 ? 0 : Number(fraction[1]) / den;
+    return den === 0 ? { problem: 'divisionByZero' } : { value: Number(fraction[1]) / den };
   }
+  if (!DECIMAL.test(trimmed)) return { problem: 'invalid' };
   const n = Number(trimmed);
-  return Number.isFinite(n) ? n : 0;
+  return Number.isFinite(n) ? { value: n } : { problem: 'invalid' };
+}
+
+/**
+ * Eingabe → Zahl (MatrixCalculatorView.parseNumber). Leer → 0, Komma oder Punkt als Dezimaltrenner.
+ * Zusätzlich zu iOS werden Brüche wie „1/2“ oder „-3/4“ erkannt. Ungültiges ergibt 0 – der Rechner
+ * prüft Eingaben vorher mit `inputProblem` und rechnet dann gar nicht erst.
+ */
+export function parseNumber(value: string): number {
+  const result = readNumber(value);
+  return 'value' in result ? result.value : 0;
+}
+
+/** null, wenn die Eingabe eine Zahl ist (leer zählt als 0), sonst der Fehlergrund. */
+export function inputProblem(value: string): InputProblem | null {
+  const result = readNumber(value);
+  return 'problem' in result ? result.problem : null;
 }
 
 /** formatNumber (NumberFormatter .decimal, 0…max Nachkommastellen, Sprache der App). */

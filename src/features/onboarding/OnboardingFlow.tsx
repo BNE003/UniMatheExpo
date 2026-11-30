@@ -14,7 +14,7 @@ import { useLang } from '@/i18n';
 import { completeOnboarding, loadOnboardingScreen, saveOnboardingScreen } from '@/storage/onboarding';
 import { ForcedScheme } from '@/theme/ThemeProvider';
 
-import { ob, type ScreenProps } from './kit';
+import { OnboardingSkipContext, ob, type ScreenProps } from './kit';
 import { ExamSelectScreen } from './screens/exam';
 import { DiagnosisScreen, ExamPreviewScreen, FeelingScreen, WelcomeScreen } from './screens/intro';
 import { FreeScreen, PlanScreen, StepByStepScreen, TopicsScreen } from './screens/showcase';
@@ -71,13 +71,15 @@ export function OnboardingFlow({ onDone }: { onDone: () => void }) {
     saveOnboardingScreen(SCREENS[i][0]);
   }, []);
 
+  const finish = useCallback(() => {
+    completeOnboarding();
+    onDone();
+  }, [onDone]);
+
   const next = useCallback(() => {
     if (index + 1 < SCREENS.length) go(index + 1);
-    else {
-      completeOnboarding();
-      onDone();
-    }
-  }, [index, go, onDone]);
+    else finish();
+  }, [index, go, finish]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -93,9 +95,11 @@ export function OnboardingFlow({ onDone }: { onDone: () => void }) {
     <ForcedScheme scheme="light">
       <StatusBar style="dark" />
       <View style={styles.root}>
-        <Animated.View key={SCREENS[index][0]} entering={enter} exiting={exit} style={StyleSheet.absoluteFill}>
-          <Screen lang={lang} step={index + 1} total={SCREENS.length} next={next} />
-        </Animated.View>
+        <OnboardingSkipContext.Provider value={index < SCREENS.length - 1 ? finish : undefined}>
+          <Animated.View key={SCREENS[index][0]} entering={enter} exiting={exit} style={StyleSheet.absoluteFill}>
+            <Screen lang={lang} step={index + 1} total={SCREENS.length} next={next} />
+          </Animated.View>
+        </OnboardingSkipContext.Provider>
       </View>
     </ForcedScheme>
   );

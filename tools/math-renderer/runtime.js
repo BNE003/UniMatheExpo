@@ -30,8 +30,13 @@
     }
   }
 
+  /*
+   * Volle Inhaltshöhe: Rahmenhöhe oder – falls ein Kind übersteht (Schatten zählen nicht, aber
+   * z. B. negative Ränder) – die Scrollhöhe. Ist die WebView zu niedrig, scrollt Android den Text
+   * innerhalb der Box, statt die Seite zu scrollen.
+   */
   function postHeight() {
-    let height = Math.ceil(root.getBoundingClientRect().height);
+    let height = Math.ceil(Math.max(root.getBoundingClientRect().height, root.scrollHeight));
     if (Math.abs(height - lastHeight) > 0.5) {
       lastHeight = height;
       post({ type: 'height', value: height });
@@ -154,6 +159,19 @@
 
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(postHeight).observe(root);
   window.addEventListener('resize', layout);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(postHeight);
+
+  /*
+   * Die Seite selbst scrollt nie senkrecht (das übernimmt die ScrollView in React Native). Android
+   * kennt für die WebView kein `scrollEnabled={false}`; daher jede senkrechte Verschiebung zurücksetzen.
+   */
+  window.addEventListener(
+    'scroll',
+    function () {
+      if (window.scrollY !== 0) window.scrollTo(window.scrollX, 0);
+    },
+    { passive: true },
+  );
 
   MathJax.startup.promise.then(function () {
     post({ type: 'ready' });

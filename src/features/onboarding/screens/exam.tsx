@@ -96,7 +96,21 @@ export function ExamSelectScreen({ lang, step, total, next }: ScreenProps) {
 
 const WEEKDAYS = { de: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] };
 
-function ExamDateSheet({ lang, visible, onClose }: { lang: Lang; visible: boolean; onClose: () => void }) {
+/**
+ * Monatskalender im unteren Blatt. Ohne `onSave` speichert er das Datum für das Onboarding;
+ * die Startseite übergibt `onSave`, um damit den Lernplan neu zu starten.
+ */
+export function ExamDateSheet({
+  lang,
+  visible,
+  onClose,
+  onSave,
+}: {
+  lang: Lang;
+  visible: boolean;
+  onClose: () => void;
+  onSave?: (isoDay: string | null) => void;
+}) {
   const insets = useSafeAreaInsets();
   const today = new Date();
   const todayKey = isoDay(today);
@@ -122,18 +136,27 @@ function ExamDateSheet({ lang, visible, onClose }: { lang: Lang; visible: boolea
     });
 
   const finish = (withDate: boolean) => {
-    saveExamDate(withDate ? picked : null);
+    if (onSave) onSave(withDate ? picked : null);
+    else saveExamDate(withDate ? picked : null);
     onClose();
   };
+  // Auf der Startseite heißt „Überspringen“ „Ohne Datum“, Tippen daneben schließt nur.
+  const dismiss = () => (onSave ? onClose() : finish(false));
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => finish(false)}>
-      <Pressable style={styles.backdrop} onPress={() => finish(false)} accessibilityLabel={lang === 'en' ? 'Skip' : 'Überspringen'} />
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={dismiss} statusBarTranslucent navigationBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={dismiss} accessibilityLabel={lang === 'en' ? 'Close' : 'Schließen'} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
         <View style={styles.grabber} />
         <Text style={[obFont(24, 'bold'), styles.sheetTitle]}>{lang === 'en' ? 'When is your exam?' : 'Wann hast du die Prüfung?'}</Text>
         <Text style={[obFont(15, 'medium'), styles.sheetSubtitle]}>
-          {lang === 'en' ? 'You can skip this for now and set it later.' : 'Du kannst das auch überspringen und später festlegen.'}
+          {onSave
+            ? lang === 'en'
+              ? 'Your plan restarts today and runs until this date.'
+              : 'Dein Plan beginnt heute neu und läuft bis zu diesem Datum.'
+            : lang === 'en'
+              ? 'You can skip this for now and set it later.'
+              : 'Du kannst das auch überspringen und später festlegen.'}
         </Text>
 
         <View style={styles.monthRow}>
@@ -190,7 +213,9 @@ function ExamDateSheet({ lang, visible, onClose }: { lang: Lang; visible: boolea
 
         <View style={styles.sheetButtons}>
           <Pressable accessibilityRole="button" onPress={() => finish(false)} style={[styles.sheetButton, styles.skip]}>
-            <Text style={[obFont(16, 'semibold'), { color: ob.ink }]}>{lang === 'en' ? 'Skip' : 'Überspringen'}</Text>
+            <Text style={[obFont(16, 'semibold'), { color: ob.ink }]}>
+              {onSave ? (lang === 'en' ? 'No date' : 'Ohne Datum') : lang === 'en' ? 'Skip' : 'Überspringen'}
+            </Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => finish(true)} style={[styles.sheetButton, { backgroundColor: ob.blue }]}>
             <Text style={[obFont(16, 'semibold'), { color: '#FFFFFF' }]}>{lang === 'en' ? 'Save date' : 'Datum speichern'}</Text>

@@ -107,6 +107,12 @@ export const icons = {
   legal: { ios: 'doc.text.fill', android: 'description' },
   closeCircle: { ios: 'xmark.circle.fill', android: 'cancel' },
   restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
+  // Lernplan
+  calendar: { ios: 'calendar', android: 'calendar_month' },
+  target: { ios: 'target', android: 'track_changes' },
+  lesson: { ios: 'book.fill', android: 'menu_book' },
+  exam: { ios: 'doc.text.magnifyingglass', android: 'find_in_page' },
+  warning: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
 } as const satisfies Record<string, IconName>;
 
 export const knownSfSymbols = (): string[] => Object.keys(SF_TO_MATERIAL);

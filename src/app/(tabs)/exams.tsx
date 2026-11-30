@@ -1,13 +1,15 @@
 /** Klausurliste (ÜbungsklausurenView.swift). Alle Klausuren sind frei zugänglich. */
-import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, PressableScale, ScreenBackground } from '@/components/ui';
+import { useTabBarInset } from '@/components/FloatingTabBar';
+import { Icon, PressableScale, ScreenBackground, StatusBarScrim } from '@/components/ui';
 import { icons, topicIcon } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { ExamEntry } from '@/content/types';
+import { subjectKey } from '@/features/onboarding/plan';
 import { useLang, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
@@ -54,14 +56,60 @@ function ExamCard({ exam }: { exam: ExamEntry }) {
   );
 }
 
+/** Fächer in der Reihenfolge der Klausurliste, je Fach ein Filter-Chip. */
+function useSubjects() {
+  const lang = useLang();
+  return useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const exam of manifest.exams) {
+      const key = subjectKey(exam.key);
+      if (!seen.has(key)) seen.set(key, exam.title[lang]);
+    }
+    return [...seen].map(([key, title]) => ({ key, title }));
+  }, [lang]);
+}
+
+function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: selected ? colors.accent : colors.surface,
+          borderColor: selected ? colors.accent : colors.border,
+        },
+      ]}>
+      <Text style={[appFont(14, selected ? 'semibold' : 'medium'), { color: selected ? colors.onAccent : colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function ExamsScreen() {
   const { colors, scheme } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const subjects = useSubjects();
+  const tabBarInset = useTabBarInset();
+  // Die Startseite (Lernplan) kann ein Fach vorwählen: /exams?subject=analysis_1
+  const params = useLocalSearchParams<{ subject?: string }>();
+  const [subject, setSubject] = useState<string | null>(params.subject ?? null);
+  // Neuer Parameter (Tab schon offen) → Auswahl übernehmen, ohne Effekt-Umweg
+  const [lastParam, setLastParam] = useState(params.subject);
+  if (params.subject !== lastParam) {
+    setLastParam(params.subject);
+    if (params.subject) setSubject(params.subject);
+  }
+  const exams = subject ? manifest.exams.filter((exam) => subjectKey(exam.key) === subject) : manifest.exams;
   return (
     <View style={styles.flex}>
       <ScreenBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 24, paddingBottom: tabBarInset }]}
+        showsVerticalScrollIndicator={false}>
         <Text
           style={[
             displayFont(42),
@@ -70,23 +118,36 @@ export default function ExamsScreen() {
           ]}>
           {t('exams.title')}
         </Text>
-        {manifest.exams.map((exam, index) => (
-          <Animated.View key={exam.key} entering={FadeInDown.delay(index * 80).springify().damping(16)}>
-            <PressableScale
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/exam/[examKey]', params: { examKey: exam.key } })}>
-              <ExamCard exam={exam} />
-            </PressableScale>
-          </Animated.View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipScroller}
+          contentContainerStyle={styles.chips}
+          accessibilityRole="tablist"
+          accessibilityLabel={t('exams.filterLabel')}>
+          <FilterChip label={t('exams.filterAll')} selected={subject === null} onPress={() => setSubject(null)} />
+          {subjects.map((s) => (
+            <FilterChip key={s.key} label={s.title} selected={subject === s.key} onPress={() => setSubject(s.key)} />
+          ))}
+        </ScrollView>
+        {/* Ohne Einflug-Animation: Die Liste steht sofort, auch beim Tab- oder Filterwechsel */}
+        {exams.map((exam) => (
+          <PressableScale
+            key={exam.key}
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/exam/[examKey]', params: { examKey: exam.key } })}>
+            <ExamCard exam={exam} />
+          </PressableScale>
         ))}
       </ScrollView>
+      <StatusBarScrim />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 24, paddingBottom: 120, gap: 24 },
+  content: { paddingHorizontal: 24, gap: 24 },
   title: { textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4, lineHeight: 50 },
   card: {
     padding: 22,
@@ -103,4 +164,8 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: 24 },
   stat: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   startRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
+  // Chips reichen bis an den Bildschirmrand
+  chipScroller: { marginHorizontal: -24, marginTop: -8 },
+  chips: { paddingHorizontal: 24, gap: 8 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
 });

@@ -8,7 +8,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect } from 'react-native-svg';
 
-import { Icon } from '@/components/ui';
+import { useTabBarInset } from '@/components/FloatingTabBar';
+import { Icon, StatusBarScrim } from '@/components/ui';
 import { appName, imprint, links } from '@/config/links';
 import { useRestartOnboarding } from '@/features/onboarding/control';
 import { icons, type IconName } from '@/content/icons';
@@ -151,6 +152,7 @@ export default function SettingsScreen() {
   const t = useT();
   const insets = useSafeAreaInsets();
   const restartOnboarding = useRestartOnboarding();
+  const tabBarInset = useTabBarInset();
   const [legalOpen, setLegalOpen] = useState(false);
   const [imprintOpen, setImprintOpen] = useState(false);
 
@@ -169,7 +171,7 @@ export default function SettingsScreen() {
   return (
     <View style={styles.flex}>
       <SettingsBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 20, paddingBottom: tabBarInset }]}>
         <Text style={[appFont(40, 'bold'), styles.title, { color: colors.accent }]}>{t('tab.settings')}</Text>
 
         <Section title={t('settings.language')}>
@@ -215,6 +217,7 @@ export default function SettingsScreen() {
           <Text style={[appFont(12), { color: colors.textSecondary }]}>{t('settings.version', { version, content })}</Text>
         </View>
       </ScrollView>
+      <StatusBarScrim />
 
       <LegalSheet visible={legalOpen} onClose={() => setLegalOpen(false)} onImprint={() => setImprintOpen(true)} />
       <ImprintModal visible={imprintOpen} onClose={() => setImprintOpen(false)} />
@@ -224,7 +227,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 80, gap: 20 },
+  content: { paddingHorizontal: 20, gap: 20 },
   title: { letterSpacing: -0.5 },
   section: {
     borderRadius: 18,

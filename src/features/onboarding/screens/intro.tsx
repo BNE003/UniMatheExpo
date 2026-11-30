@@ -8,11 +8,12 @@ import { Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-na
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui';
+import { manifest } from '@/content/load';
 import { loadDiagnosis, loadExamKey, saveDiagnosis } from '@/storage/onboarding';
 import { withAlpha } from '@/theme/tokens';
 
 import { ContinueButton, GlowCircle, OnboardingPage, PageTitle, cardStyle, icon, ob, obFont, shadow, useLayout, type ScreenProps } from '../kit';
-import { DEFAULT_EXAM_KEY, examTitle } from '../plan';
+import { DEFAULT_EXAM_KEY, examTitle, examsForSubject } from '../plan';
 
 const cont = (lang: string) => (lang === 'en' ? 'Continue' : 'Weiter');
 
@@ -152,19 +153,29 @@ export function FeelingScreen({ lang, step, total, next }: ScreenProps) {
 
 export function ExamPreviewScreen({ lang, step, total, next }: ScreenProps) {
   const { width, height, compact } = useLayout();
-  const title = examTitle(loadExamKey() ?? DEFAULT_EXAM_KEY, lang);
-  const cards =
+  const examKey = loadExamKey() ?? DEFAULT_EXAM_KEY;
+  const title = examTitle(examKey, lang);
+  // Nur Klausuren, die es in der App wirklich gibt (Klausuren-Tab), höchstens drei als Stapel
+  const exams = examsForSubject(manifest.exams, examKey);
+  const cards = exams.slice(0, 3).map((exam, i) => [
     lang === 'en'
-      ? [
-          ['Exam year 2025 - 90 minutes - 12 questions', 'clock', 'schedule'],
-          ['Exam year 2024 - 120 minutes - 15 questions', 'list.bullet.clipboard', 'assignment'],
-          ['Exam year 2022 - 105 minutes - 13 questions', 'doc.text', 'description'],
-        ]
-      : [
-          ['Klausurjahr 2025 - 90 Minuten - 12 Aufgaben', 'clock', 'schedule'],
-          ['Klausurjahr 2024 - 120 Minuten - 15 Aufgaben', 'list.bullet.clipboard', 'assignment'],
-          ['Klausurjahr 2022 - 105 Minuten - 13 Aufgaben', 'doc.text', 'description'],
-        ];
+      ? `${exam.subtitle.en} · ${exam.durationMinutes} minutes · ${exam.questions} questions`
+      : `${exam.subtitle.de} · ${exam.durationMinutes} Minuten · ${exam.questions} Aufgaben`,
+    ...([
+      ['clock', 'schedule'],
+      ['list.bullet.clipboard', 'assignment'],
+      ['doc.text', 'description'],
+    ][i] as [string, string]),
+  ]);
+  const count = exams.length;
+  const subtitle =
+    lang === 'en'
+      ? count === 1
+        ? `A full ${title} practice exam with step-by-step solutions is waiting for you under Exams.`
+        : `${count} ${title} practice exams with step-by-step solutions are waiting for you under Exams.`
+      : count === 1
+        ? `Unter „Klausuren“ wartet eine ${title}-Probeklausur mit Schritt-für-Schritt-Lösungen auf dich.`
+        : `Unter „Klausuren“ warten ${count} ${title}-Probeklausuren mit Schritt-für-Schritt-Lösungen auf dich.`;
   const accents = [ob.blue, withAlpha(ob.ink, 0.8), withAlpha(ob.blue, 0.9)];
   const rotation = [0.9, -0.8, 0.7];
   const shift = [4, -3, 3];
@@ -177,7 +188,7 @@ export function ExamPreviewScreen({ lang, step, total, next }: ScreenProps) {
       decoration={<GlowCircle size={width * 0.74} offsetY={height * 0.25} />}>
       <PageTitle
         title={lang === 'en' ? `${title}? We got you 👌` : `${title}? Haben wir 👌`}
-        subtitle={lang === 'en' ? `We prepared 3 real ${title} exams for you.` : `Wir haben 3 echte ${title}-Klausuren für dich vorbereitet.`}
+        subtitle={subtitle}
       />
       <View style={{ marginTop: 4 }}>
         {cards.map(([detail, ios, android], i) => (
@@ -201,7 +212,7 @@ export function ExamPreviewScreen({ lang, step, total, next }: ScreenProps) {
               <Text numberOfLines={1} style={[obFont(compact ? 18 : 19, 'semibold'), { color: ob.ink }]}>
                 {title}
               </Text>
-              <Text numberOfLines={2} style={[obFont(compact ? 15 : 16, 'medium'), { color: ob.grayStrong }]}>
+              <Text numberOfLines={3} style={[obFont(compact ? 15 : 16, 'medium'), { color: ob.grayStrong }]}>
                 {detail}
               </Text>
             </View>
@@ -210,8 +221,8 @@ export function ExamPreviewScreen({ lang, step, total, next }: ScreenProps) {
       </View>
       <Text style={[obFont(compact ? 15 : 16, 'medium'), { color: ob.grayStrong, marginTop: 8 }]}>
         {lang === 'en'
-          ? 'Most learners start with a real exam to check their current level.'
-          : 'Die meisten starten mit einer echten Klausur, um ihren aktuellen Stand zu checken.'}
+          ? 'Tip: start with a practice exam to check your current level.'
+          : 'Tipp: Starte mit einer Probeklausur, um deinen aktuellen Stand zu checken.'}
       </Text>
     </OnboardingPage>
   );

@@ -7,7 +7,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { findTopic, loadLesson } from '@/content/load';
 import { lessonChapters } from '@/domain/lesson';
@@ -70,9 +69,8 @@ export default function LessonScreen() {
         onShowChapters={() => setChaptersOpen(true)}
       />
       <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Animated.View key={step} entering={FadeIn.duration(350)} exiting={FadeOut.duration(150)}>
-          <StepContent step={lesson.steps[step]} stepNumber={step + 1} />
-        </Animated.View>
+        {/* Bewusst ohne key: Die Formel-WebViews bleiben über alle Schritte geladen und bekommen nur neuen Inhalt */}
+        <StepContent step={lesson.steps[step]} stepNumber={step + 1} />
       </ScrollView>
       <LessonFooter
         currentStep={step}

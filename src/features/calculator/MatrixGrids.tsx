@@ -5,7 +5,7 @@
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Lang } from '@/content/types';
-import { formatNumber, type Matrix } from '@/domain/matrix';
+import { formatNumber, inputProblem, type Matrix } from '@/domain/matrix';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont, withAlpha } from '@/theme/tokens';
 
@@ -26,6 +26,8 @@ function InputCell({
   label: string;
 }) {
   const { colors } = useTheme();
+  // Ungültige Eingaben (Buchstaben, 1/0) sofort rot umranden
+  const invalid = inputProblem(value) !== null;
   return (
     <TextInput
       value={value}
@@ -43,7 +45,8 @@ function InputCell({
           height: size * 0.7,
           color: colors.text,
           backgroundColor: withAlpha(colors.surfaceStrong, strong ? 0.8 : 0.7),
-          borderColor: withAlpha(colors.accent, strong ? 0.3 : 0.25),
+          borderColor: invalid ? colors.difficulty.hard : withAlpha(colors.accent, strong ? 0.3 : 0.25),
+          borderWidth: invalid ? 2 : 1,
         },
       ]}
     />

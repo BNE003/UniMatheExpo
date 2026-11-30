@@ -6,6 +6,7 @@ import {
   equationLines,
   formatNumber,
   gaussSteps,
+  inputProblem,
   multiply,
   parseNumber,
   solveLinearSystem,
@@ -19,6 +20,21 @@ test('Eingaben werden wie in iOS gelesen, zusätzlich Brüche', () => {
   assert.equal(parseNumber('-3/4'), -0.75);
   assert.equal(parseNumber('1/0'), 0);
   assert.equal(parseNumber('abc'), 0);
+  assert.equal(parseNumber('.5'), 0.5);
+  assert.equal(parseNumber('1e3'), 1000);
+});
+
+test('Ungültige Eingaben und Division durch 0 werden erkannt', () => {
+  assert.equal(inputProblem(''), null);
+  assert.equal(inputProblem(' -2,5 '), null);
+  assert.equal(inputProblem('3/4'), null);
+  assert.equal(inputProblem('abc'), 'invalid');
+  assert.equal(inputProblem('1/0'), 'divisionByZero');
+  assert.equal(inputProblem('2 / 0,0'), 'divisionByZero');
+  assert.equal(inputProblem('0x10'), 'invalid');
+  assert.equal(inputProblem('Infinity'), 'invalid');
+  assert.equal(inputProblem('1/a'), 'invalid');
+  assert.equal(inputProblem('1-'), 'invalid');
 });
 
 test('Zahlenformat folgt der App-Sprache', () => {

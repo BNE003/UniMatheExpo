@@ -16,18 +16,31 @@ export interface ExamOption {
 export const canonicalExamKey = (key: string) =>
   key.replace(/_(klausur|exam)_\d+$/, '').replace(/_(anfaenger|fortgeschritten|experte|beginner|intermediate|advanced|expert)$/, '');
 
+/** Gleiche Fächer unter verschiedenen Dateinamen (z. B. lineare_algebra_fortgeschritten = Lineare Algebra I). */
+const SUBJECT_ALIASES: Record<string, string> = { lineare_algebra: 'lineare_algebra_1' };
+
+/** Fach einer Klausur bzw. eines gespeicherten Prüfungsschlüssels. */
+export const subjectKey = (key: string) => {
+  const canonical = canonicalExamKey(key);
+  return SUBJECT_ALIASES[canonical] ?? canonical;
+};
+
+/** Alle Probeklausuren eines Fachs in der Reihenfolge der Klausurliste. */
+export const examsForSubject = (exams: readonly ExamEntry[], subject: string) =>
+  exams.filter((exam) => subjectKey(exam.key) === subjectKey(subject));
+
 const EXCLUDED = new Set(['differentialgleichungen']);
 const PINNED = ['mathematik_1', 'mathematik_2', 'statistik', 'numerische_mathematik'];
 
 const TITLES: Record<string, { de: string; en: string }> = {
   mathematik_1: { de: 'Mathematik I', en: 'Mathematics I' },
   mathematik_2: { de: 'Mathematik II', en: 'Mathematics II' },
-  analysis_1: { de: 'Analysis I', en: 'Analysis I' },
-  analysis_2: { de: 'Analysis II', en: 'Analysis II' },
+  analysis_1: { de: 'Analysis I', en: 'Calculus I' },
+  analysis_2: { de: 'Analysis II', en: 'Calculus II' },
   lineare_algebra_1: { de: 'Lineare Algebra I', en: 'Linear Algebra I' },
   lineare_algebra: { de: 'Lineare Algebra', en: 'Linear Algebra' },
   statistik: { de: 'Statistik I', en: 'Statistics I' },
-  numerische_mathematik: { de: 'Numerik', en: 'Numerics' },
+  numerische_mathematik: { de: 'Numerische Mathematik', en: 'Numerical Mathematics' },
 };
 
 const SUBTITLES: Record<string, { de: string; en: string }> = {
@@ -62,13 +75,14 @@ function prettyTitle(key: string) {
     .join(' ');
 }
 
-export const examTitle = (key: string, lang: Lang) => TITLES[key]?.[lang] ?? prettyTitle(key);
+/** Titel wie in der Klausurliste, damit Onboarding, Lernplan und Klausuren dasselbe Fach nennen. */
+export const examTitle = (key: string, lang: Lang) => TITLES[subjectKey(key)]?.[lang] ?? prettyTitle(subjectKey(key));
 
 /** loadExamOptions(): eine Option je Fach, feste Reihenfolge für die wichtigsten. */
 export function examOptions(exams: readonly ExamEntry[], lang: Lang): ExamOption[] {
   const keys: string[] = [];
   for (const exam of exams) {
-    const key = canonicalExamKey(exam.key);
+    const key = subjectKey(exam.key);
     if (!EXCLUDED.has(key) && !keys.includes(key)) keys.push(key);
   }
   const rank = (k: string) => (PINNED.includes(k) ? PINNED.indexOf(k) : PINNED.length + keys.indexOf(k));
@@ -85,14 +99,29 @@ export function examOptions(exams: readonly ExamEntry[], lang: Lang): ExamOption
 // ---------------------------------------------------------------------------
 // Lernplan (PersonalizedPlanOnboardingView)
 
+/** Planlänge ohne Prüfungsdatum (wie iOS). */
+export const DEFAULT_PLAN_DAYS = 21;
+
+/** `YYYY-MM-DD` → Tag als UTC-Zeitstempel, ungültig → null. */
+function dayValue(isoDay: string): number | null {
+  const [y, m, d] = isoDay.split('-').map(Number);
+  return y && m && d ? Date.UTC(y, m - 1, d) : null;
+}
+
+const todayValue = (today: Date) => Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+
+/** Ganze Tage von `from` bis `to` (beide `YYYY-MM-DD`), negativ wenn `to` davor liegt. */
+export function daysBetween(from: string, to: string): number | null {
+  const a = dayValue(from);
+  const b = dayValue(to);
+  return a === null || b === null ? null : Math.round((b - a) / 86_400_000);
+}
+
 /** Tage bis zur Prüfung (mindestens 1); ohne Datum 21. `examDay` als `YYYY-MM-DD`. */
 export function daysUntilExam(examDay: string | null, today = new Date()): number {
-  if (!examDay) return 21;
-  const [y, m, d] = examDay.split('-').map(Number);
-  if (!y || !m || !d) return 21;
-  const target = Date.UTC(y, m - 1, d);
-  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  return Math.max(1, Math.round((target - start) / 86_400_000));
+  const target = examDay ? dayValue(examDay) : null;
+  if (target === null) return DEFAULT_PLAN_DAYS;
+  return Math.max(1, Math.round((target - todayValue(today)) / 86_400_000));
 }
 
 /** Drei Abschnitte: ~20 % Theorie, bis ~70 % Aufgaben, Rest Klausuren (timelineRanges). */
@@ -153,3 +182,74 @@ export function theoryTopics(key: string, lang: Lang): string[] {
 /** `Date` → `YYYY-MM-DD` in Ortszeit */
 export const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+// ---------------------------------------------------------------------------
+// Lernplan in der App (Startseite)
+
+/**
+ * Lektionen, die der Plan für ein Fach durchgeht (Themen-IDs aus manifest.json). Für Statistik gibt
+ * es noch keine Lektionen; dort zeigt der Plan nur die Themenliste und die Probeklausuren.
+ */
+const SUBJECT_TOPICS: Record<string, string[]> = {
+  mathematik_1: ['1.9', '1.6', '1.7', '1.8', '3.3', '0.7'],
+  mathematik_2: ['2.1', '2.4', '2.5'],
+  analysis_1: ['2.1', '2.2', '2.3', '0.12'],
+  analysis_2: ['2.4', '2.1', '2.5'],
+  lineare_algebra_1: ['3.1', '3.2', '3.3', '3.4', '3.5'],
+  numerische_mathematik: ['4.1', '4.7', '4.3', '4.9', '4.11'],
+};
+
+export const planTopicIds = (key: string): string[] => SUBJECT_TOPICS[subjectKey(key)] ?? [];
+
+export type PlanPhase = 0 | 1 | 2;
+
+export interface PlanStatus {
+  /** Länge des Plans in Tagen (Start bis Prüfung, mindestens 1) */
+  totalDays: number;
+  /** Heutiger Plantag, 1 … totalDays */
+  day: number;
+  /** Tage bis zur Prüfung; null ohne Prüfungsdatum */
+  daysLeft: number | null;
+  /** 0 = Theorie, 1 = Aufgaben, 2 = Klausuren */
+  phase: PlanPhase;
+  /** Plantag innerhalb des aktuellen Abschnitts (0-basiert) und dessen Länge */
+  dayInPhase: number;
+  phaseLength: number;
+  ranges: [number, number][];
+}
+
+/**
+ * Stand des Plans am Tag `today`. `startDay` ist der Tag, an dem der Plan gestartet wurde,
+ * `examDay` das Prüfungsdatum (ohne Datum läuft der Plan 21 Tage).
+ */
+export function planStatus(startDay: string, examDay: string | null, today = new Date()): PlanStatus {
+  const todayKey = isoDay(today);
+  const elapsed = Math.max(0, daysBetween(startDay, todayKey) ?? 0);
+  const examOffset = examDay ? daysBetween(startDay, examDay) : null;
+  const totalDays = Math.max(1, examOffset ?? DEFAULT_PLAN_DAYS);
+  const day = Math.min(totalDays, elapsed + 1);
+  const daysLeft = examDay ? daysBetween(todayKey, examDay) : null;
+  const ranges = timelineRanges(totalDays);
+  // Bei sehr kurzen Plänen (< 3 Tage) reichen die Abschnitte über das Prüfungsdatum hinaus;
+  // dann zählt der letzte Abschnitt, der heute schon begonnen hat.
+  let phase: PlanPhase = 0;
+  ranges.forEach(([start], i) => {
+    if (day >= start) phase = i as PlanPhase;
+  });
+  if (daysLeft !== null && daysLeft <= 1) phase = 2;
+  const [start, end] = ranges[phase];
+  return { totalDays, day, daysLeft, phase, dayInPhase: Math.max(0, day - start), phaseLength: Math.max(1, end - start + 1), ranges };
+}
+
+/**
+ * Aufgaben für heute: Die Liste wird gleichmäßig über die Tage des Abschnitts verteilt, sodass am
+ * Ende jedes Element einmal dran war. Hat der Abschnitt mehr Tage als Elemente, wiederholt sich die
+ * Liste; mindestens ein Element pro Tag.
+ */
+export function itemsForToday<T>(items: readonly T[], status: Pick<PlanStatus, 'dayInPhase' | 'phaseLength'>): T[] {
+  const n = items.length;
+  if (n === 0) return [];
+  const { dayInPhase: d, phaseLength: length } = status;
+  if (length >= n) return [items[Math.floor((d * n) / length) % n]];
+  return items.slice(Math.floor((d * n) / length), Math.max(Math.floor(((d + 1) * n) / length), Math.floor((d * n) / length) + 1));
+}

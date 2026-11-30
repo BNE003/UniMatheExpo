@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,6 +10,7 @@ import { OnboardingRestartContext } from '@/features/onboarding/control';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
 import { maybeAskForReviewOnLaunch } from '@/features/settings/actions';
 import { LanguageProvider } from '@/i18n';
+import { preloadMathRenderer } from '@/math/MathView';
 import { isOnboardingComplete, resetOnboarding } from '@/storage/onboarding';
 import { useAppFonts } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -22,6 +24,13 @@ function RootStack() {
   useEffect(() => {
     if (fontsReady) SplashScreen.hideAsync();
   }, [fontsReady]);
+  useEffect(() => {
+    preloadMathRenderer();
+  }, []);
+  // Fensterhintergrund in der Themenfarbe: Beim Zurückgehen blitzt sonst Weiß hinter den Seiten auf.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background);
+  }, [colors.background]);
   // Bewertungsabfrage ab dem 2. Start (SettingsModel.trackAppLaunch)
   useEffect(() => {
     maybeAskForReviewOnLaunch();
@@ -44,7 +53,8 @@ function RootStack() {
           headerTintColor: colors.text,
           headerTitleStyle: { fontFamily: fontFamilies.semibold },
           contentStyle: { backgroundColor: colors.background },
-          animation: 'slide_from_right',
+          // Androids eigener Seitenübergang (Material, ab Android 13 wie die Systemeinstellungen)
+          animation: 'default',
           // Nur der Pfeil, kein Titel der vorherigen Seite (sonst erscheint „(tabs)“)
           headerBackButtonDisplayMode: 'minimal',
         }}>

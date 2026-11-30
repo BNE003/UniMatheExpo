@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GlassCard, Icon, PrimaryButton, Segmented } from '@/components/ui';
+import { useTabBarInset } from '@/components/FloatingTabBar';
+import { GlassCard, Icon, PrimaryButton, Segmented, StatusBarScrim } from '@/components/ui';
 import { icons } from '@/content/icons';
 import {
   determinant,
@@ -16,6 +17,7 @@ import {
   formatNumber,
   gaussSteps,
   highlightRows,
+  inputProblem,
   multiply,
   parseMatrix,
   parseNumber,
@@ -48,6 +50,7 @@ export default function ToolsScreen() {
   const lang = useLang();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const tabBarInset = useTabBarInset();
 
   const [tool, setTool] = useState<Tool>('gauss');
   const [size, setSize] = useState<Size>('3');
@@ -63,12 +66,32 @@ export default function ToolsScreen() {
   const [gauss, setGauss] = useState<GaussOutput | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  // Fehlermeldungen der letzten Berechnung (ungültige Eingaben); null = keine
+  const [errors, setErrors] = useState<string[] | null>(null);
 
   const resetOutputs = () => {
     setGauss(null);
     setStepIndex(0);
     setShowAll(false);
     setDet(null);
+    setErrors(null);
+  };
+
+  /** Meldungen für alle ungültigen Felder; leer, wenn alles Zahlen sind. */
+  const check = (fields: { label: string; value: string }[]) =>
+    fields.flatMap(({ label, value }) => {
+      const problem = inputProblem(value);
+      if (!problem) return [];
+      const shown = value.trim();
+      return [t(problem === 'invalid' ? 'calc.errorInvalid' : 'calc.errorDivZero', { cell: label, value: shown })];
+    });
+  const cells = (input: string[][], prefix = '') =>
+    input.flatMap((row, r) => row.map((value, c) => ({ label: prefix + t('calc.cell', { r: r + 1, c: c + 1 }), value })));
+  /** true, wenn gerechnet werden darf; sonst stehen die Meldungen in `errors`. */
+  const validate = (fields: { label: string; value: string }[]) => {
+    const found = check(fields);
+    setErrors(found.length ? found : null);
+    return found.length === 0;
   };
 
   // updateMatrixSize: alle Eingaben und Ergebnisse zurücksetzen
@@ -84,6 +107,11 @@ export default function ToolsScreen() {
   };
 
   const calculateGauss = () => {
+    const rhsFields = rhs.map((value, r) => ({ label: t('calc.cellRhs', { r: r + 1 }), value }));
+    if (!validate([...cells(matrix), ...rhsFields])) {
+      setGauss(null);
+      return;
+    }
     const A = parseMatrix(matrix);
     const b = rhs.map(parseNumber);
     const output = gaussSteps(A, b, algorithm, lang);
@@ -99,7 +127,7 @@ export default function ToolsScreen() {
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         style={{ backgroundColor: colors.backgroundSecondary }}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: tabBarInset }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
         <Text style={[displayFont(34), { color: colors.text }]}>{t('calc.title')}</Text>
@@ -154,6 +182,7 @@ export default function ToolsScreen() {
               <AugmentedInput matrix={matrix} rhs={rhs} onChangeMatrix={setMatrix} onChangeRhs={setRhs} />
             </GlassCard>
             <PrimaryButton title={t('calc.calculate')} onPress={calculateGauss} />
+            {errors && <InputErrors messages={errors} />}
 
             {!gauss ? (
               <GlassCard>
@@ -219,7 +248,14 @@ export default function ToolsScreen() {
                 </View>
               </ScrollView>
             </GlassCard>
-            <PrimaryButton title={t('calc.calculate')} onPress={() => setProduct(multiply(parseMatrix(left), parseMatrix(right)))} />
+            <PrimaryButton
+              title={t('calc.calculate')}
+              onPress={() => {
+                if (validate([...cells(left, 'A – '), ...cells(right, 'B – ')])) setProduct(multiply(parseMatrix(left), parseMatrix(right)));
+                else setProduct(zeroMatrix(n, n));
+              }}
+            />
+            {errors && <InputErrors messages={errors} />}
             <GlassCard>
               <Text style={[appFont(17, 'semibold'), { color: colors.text }]}>{t('calc.result')}</Text>
               <MatrixResult matrix={product.length === n ? product : zeroMatrix(n, n)} lang={lang} />
@@ -233,7 +269,11 @@ export default function ToolsScreen() {
               <Text style={[appFont(17, 'semibold'), { color: colors.text }]}>{t('calc.matrix')}</Text>
               <MatrixInput matrix={matrix} onChange={setMatrix} />
             </GlassCard>
-            <PrimaryButton title={t('calc.calculateDet')} onPress={() => setDet(determinant(parseMatrix(matrix)))} />
+            <PrimaryButton
+              title={t('calc.calculateDet')}
+              onPress={() => setDet(validate(cells(matrix)) ? determinant(parseMatrix(matrix)) : null)}
+            />
+            {errors && <InputErrors messages={errors} />}
             <GlassCard>
               <Text style={[appFont(17, 'semibold'), { color: colors.text }]}>{t('calc.determinant')}</Text>
               {det === null ? (
@@ -245,7 +285,31 @@ export default function ToolsScreen() {
           </>
         )}
       </ScrollView>
+      <StatusBarScrim color={colors.backgroundSecondary} />
     </KeyboardAvoidingView>
+  );
+}
+
+/** Hinweis bei ungültigen Eingaben statt eines falschen Ergebnisses. */
+function InputErrors({ messages }: { messages: string[] }) {
+  const { colors } = useTheme();
+  const t = useT();
+  const red = colors.difficulty.hard;
+  return (
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[styles.errors, { backgroundColor: withAlpha(red, 0.1), borderColor: withAlpha(red, 0.35) }]}>
+      <View style={styles.errorTitle}>
+        <Icon name={icons.warning} size={18} color={red} />
+        <Text style={[appFont(15, 'semibold'), { color: red }]}>{t('calc.errorTitle')}</Text>
+      </View>
+      {messages.map((message) => (
+        <Text key={message} style={[appFont(14), { color: colors.text }]}>
+          {message}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -302,7 +366,7 @@ function StepCard({ step, index }: { step: GaussStep; index: number }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 40, gap: 18 },
+  content: { paddingHorizontal: 20, gap: 18 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   product: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 4 },
@@ -317,4 +381,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   rowPill: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
+  errors: { gap: 6, padding: 14, borderRadius: 16, borderWidth: 1 },
+  errorTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

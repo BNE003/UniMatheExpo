@@ -11,6 +11,7 @@ const KEYS = {
   examKey: 'onboarding.examKey',
   examDate: 'onboarding.examDate',
   diagnosis: 'onboarding.diagnosis',
+  planStart: 'plan.startDay',
 } as const;
 
 type FlowState = 'notStarted' | 'inProgress' | 'completed';
@@ -39,9 +40,34 @@ const flowState = (): FlowState => {
 
 export const isOnboardingComplete = () => flowState() === 'completed';
 
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Abschluss des Onboardings startet den Lernplan neu (heute = Tag 1). */
 export function completeOnboarding() {
   write(KEYS.flowState, 'completed');
   write(KEYS.currentScreen, null);
+  write(KEYS.planStart, today());
+}
+
+/**
+ * Starttag des Lernplans als `YYYY-MM-DD`. Installationen, die das Onboarding vor Einführung des
+ * Plans abgeschlossen haben, starten ihn beim ersten Anzeigen.
+ */
+export function loadPlanStart(): string {
+  const stored = read(KEYS.planStart);
+  if (stored) return stored;
+  const start = today();
+  write(KEYS.planStart, start);
+  return start;
+}
+
+/** Neues Prüfungsdatum aus der App: Plan beginnt heute neu. */
+export function restartPlan(examDay: string | null) {
+  write(KEYS.examDate, examDay);
+  write(KEYS.planStart, today());
 }
 
 /** Zuletzt gezeigter Schritt (nur während eines laufenden Onboardings). */

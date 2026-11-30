@@ -1,6 +1,7 @@
 /**
  * Zeigt HTML mit Formeln über den Offline-Renderer assets/math/renderer.html an.
- * Gegenstück zu LaTeXView (iOS): Die Höhe passt sich dem Inhalt an, die WebView scrollt selbst nicht.
+ * Gegenstück zu LaTeXView (iOS): Die Höhe passt sich dem Inhalt an, die WebView scrollt selbst nicht –
+ * senkrechtes Wischen geht immer an die umgebende ScrollView.
  *
  * Ablauf: WebView lädt renderer.html (lokale Datei) → meldet `ready` → wir rufen `UM.render(...)`
  * auf → Renderer setzt Formeln und meldet `height` und `rendered`.
@@ -23,6 +24,13 @@ function loadRendererUri(): Promise<string> {
   return rendererUri;
 }
 
+/** Beim App-Start aufrufen, damit die erste Lektion nicht auf das Kopieren der Datei wartet. */
+export function preloadMathRenderer() {
+  loadRendererUri().catch(() => {
+    rendererUri = null;
+  });
+}
+
 function useRendererUri(): string | null {
   const [uri, setUri] = useState<string | null>(null);
   useEffect(() => {
@@ -38,6 +46,8 @@ function useRendererUri(): string | null {
 export interface RenderInfo {
   mathErrors: number;
   ms: number;
+  /** Das HTML, das gerade fertig gesetzt wurde (zuletzt gesendet) */
+  html: string;
 }
 
 interface Props {
@@ -56,6 +66,7 @@ export function MathView({ html, estimatedHeight = 40, style, onRendered, onActi
   const lang = useLang();
   const ref = useRef<ComponentRef<typeof WebView>>(null);
   const ready = useRef(false);
+  const sentHtml = useRef('');
   const [height, setHeight] = useState(estimatedHeight);
 
   const payload = useMemo(
@@ -86,6 +97,7 @@ export function MathView({ html, estimatedHeight = 40, style, onRendered, onActi
 
   const send = useCallback(() => {
     if (!ready.current) return;
+    sentHtml.current = payload.html;
     ref.current?.injectJavaScript(`window.UM && window.UM.render(${JSON.stringify(payload)}); true;`);
   }, [payload]);
 
@@ -104,11 +116,13 @@ export function MathView({ html, estimatedHeight = 40, style, onRendered, onActi
         send();
         break;
       case 'height':
-        if (typeof message.value === 'number' && message.value > 0) setHeight(message.value);
+        // +1 gegen Rundung zwischen CSS-Pixeln und dp, sonst bleibt auf Android ein Pixel Scrollweg
+        // 0 ist erlaubt: leerer Inhalt nimmt keinen Platz ein (WebView bleibt für den nächsten Schritt geladen)
+        if (typeof message.value === 'number' && message.value >= 0) setHeight(message.value > 0 ? message.value + 1 : 0);
         break;
       case 'rendered':
         if (__DEV__ && message.mathErrors) console.warn(`MathJax: ${message.mathErrors} Formelfehler`);
-        onRendered?.({ mathErrors: message.mathErrors ?? 0, ms: message.ms ?? 0 });
+        onRendered?.({ mathErrors: message.mathErrors ?? 0, ms: message.ms ?? 0, html: sentHtml.current });
         break;
       case 'action':
         if (typeof message.value === 'string') onAction?.(message.value);
@@ -129,7 +143,10 @@ export function MathView({ html, estimatedHeight = 40, style, onRendered, onActi
           allowFileAccess
           javaScriptEnabled
           scrollEnabled={false}
-          nestedScrollEnabled
+          // Android: Kein nestedScrollEnabled – sonst beansprucht die WebView jede Berührung für sich
+          // (requestDisallowInterceptTouchEvent) und die umgebende ScrollView lässt sich über Text
+          // und Formeln nicht mehr scrollen. Waagerechtes Wischen in breiten Formeln geht weiterhin.
+          nestedScrollEnabled={false}
           overScrollMode="never"
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}

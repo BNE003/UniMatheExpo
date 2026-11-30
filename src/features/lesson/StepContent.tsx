@@ -1,18 +1,28 @@
 /**
  * Inhalt eines Lektionsschritts (ExplanationContent, ContentView.swift:1303):
  * „SCHRITT 01“ → Text → Grafik → Formel → Erklärung → Merke.
+ *
+ * Flüssiger Schrittwechsel: Die beiden Formel-WebViews (vor und nach der Grafik) werden einmal
+ * geladen und danach nur noch mit neuem HTML gefüttert – das Neuladen des Renderers kostete pro
+ * Schritt rund eine Sekunde. Der neue Schritt wird erst eingeblendet, wenn beide Teile gesetzt sind,
+ * damit nichts springt oder halb leer erscheint.
  */
-import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import type { LessonStep } from '@/content/types';
 import { useLang, useT } from '@/i18n';
-import { MathView } from '@/math/MathView';
+import { MathView, type RenderInfo } from '@/math/MathView';
 import { lessonStepSegments } from '@/math/templates';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont } from '@/theme/tokens';
 import { AnimatedFigure } from '@/visuals/AnimatedFigure';
 import { resolveFigure } from '@/visuals/registry';
+
+const GAP = 20;
+/** Spätestens dann zeigen, auch wenn eine Rückmeldung des Renderers ausbleibt */
+const FALLBACK_MS = 900;
 
 /** Grobe Startschätzung der Höhe wie in LessonRichText.init, damit wenig springt. */
 function estimateHeight(text: string) {
@@ -26,20 +36,68 @@ export function StepContent({ step, stepNumber }: { step: LessonStep; stepNumber
   const t = useT();
   const segments = useMemo(() => lessonStepSegments(step, lang), [step, lang]);
   const figure = useMemo(() => (step.visual ? resolveFigure(step.visual, lang) : undefined), [step.visual, lang]);
+  const afterHtml = segments.after ?? '';
+
+  // Zuletzt fertig gesetztes HTML je WebView; der Schritt ist bereit, wenn beide zum aktuellen passen.
+  const [doneBefore, setDoneBefore] = useState<string | null>(null);
+  const [doneAfter, setDoneAfter] = useState<string | null>(null);
+  const [timedOut, setTimedOut] = useState<string | null>(null);
+  const stepKey = `${segments.before}\u0000${afterHtml}`;
+  const ready = (doneBefore === segments.before && doneAfter === afterHtml) || timedOut === stepKey;
+
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setTimedOut(stepKey), FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [ready, stepKey]);
+
+  // Neuer Schritt: sofort ausblenden, nach dem Setzen kurz einblenden (kein Überblenden zweier Schritte).
+  const opacity = useSharedValue(0);
+  const spinner = useSharedValue(0);
+  useEffect(() => {
+    if (ready) {
+      opacity.set(withTiming(1, { duration: 160, easing: Easing.out(Easing.quad) }));
+      spinner.set(0);
+    } else {
+      opacity.set(0);
+      // Ladeanzeige nur, wenn es spürbar dauert (erstes Öffnen der Lektion)
+      spinner.set(withDelay(250, withTiming(1, { duration: 150 })));
+    }
+  }, [ready, opacity, spinner]);
+  const contentStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const spinnerStyle = useAnimatedStyle(() => ({ opacity: spinner.get() }));
 
   return (
-    <View style={styles.container}>
-      <Text style={[appFont(12, 'bold'), styles.eyebrow, { color: colors.accent }]}>
-        {t('lesson.step', { n: String(stepNumber).padStart(2, '0') })}
-      </Text>
-      <MathView html={segments.before} estimatedHeight={estimateHeight(step.text)} />
-      {figure && <AnimatedFigure spec={figure.spec} captions={figure.captions} />}
-      {segments.after && <MathView html={segments.after} estimatedHeight={180} />}
+    <View>
+      <Animated.View style={[styles.container, contentStyle]}>
+        <Text style={[appFont(12, 'bold'), styles.eyebrow, { color: colors.accent }]}>
+          {t('lesson.step', { n: String(stepNumber).padStart(2, '0') })}
+        </Text>
+        <MathView
+          html={segments.before}
+          estimatedHeight={estimateHeight(step.text)}
+          onRendered={(info: RenderInfo) => setDoneBefore(info.html)}
+        />
+        {figure && <AnimatedFigure key={stepNumber} spec={figure.spec} captions={figure.captions} />}
+        {/* Immer vorhanden (bei leerem Inhalt 0 hoch), damit die WebView nicht neu geladen werden muss */}
+        <MathView
+          html={afterHtml}
+          estimatedHeight={0}
+          style={afterHtml ? undefined : styles.collapsed}
+          onRendered={(info: RenderInfo) => setDoneAfter(info.html)}
+        />
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.spinner, spinnerStyle]}>
+        <ActivityIndicator color={colors.accent} />
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 20 },
+  container: { gap: GAP },
   eyebrow: { letterSpacing: 1 },
+  // Hebt den Abstand der Lücke auf, solange der zweite Teil leer ist
+  collapsed: { marginTop: -GAP, height: 0 },
+  spinner: { position: 'absolute', top: 40, left: 0, right: 0, alignItems: 'center' },
 });
