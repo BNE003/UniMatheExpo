@@ -168,8 +168,8 @@ const basisCoordinates = (lang: Lang): FigureSpec => {
   };
 };
 
-/** 8. SingularMatrixVisual: A quetscht die Ebene auf eine Gerade. */
-const singularMatrix: FigureSpec = {
+/** 8. SingularMatrixVisual: A (bzw. Q in „Matrizen“) quetscht die Ebene auf eine Gerade. */
+const singularMatrixNamed = (name: string): FigureSpec => ({
   window: { xMin: -1.5, xMax: 5, yMin: -1.5, yMax: 5 },
   scene: (phase) => {
     const gridA: Pt = phase >= 1 ? [1, 2] : [1, 0];
@@ -181,13 +181,15 @@ const singularMatrix: FigureSpec = {
       polygon('cell', parallelogram(gridA, gridB), { fill: { color: 'first', alpha: 0.2 } }),
       polygon('cellOutline', parallelogram(gridA, gridB), { stroke: { color: 'first', width: 2 } }),
       arrow('p', ORIGIN, phase >= 3 ? target : [2, 0], 'second', { opacity: show(phase >= 2) }),
-      mathLabel('pL', phase >= 3 ? 'A·p' : 'p', phase >= 3 ? target : [2, 0], 'second', [18, 12], { opacity: show(phase >= 2) }),
+      mathLabel('pL', phase >= 3 ? `${name}·p` : 'p', phase >= 3 ? target : [2, 0], 'second', [18, 12], { opacity: show(phase >= 2) }),
       arrow('q', ORIGIN, phase >= 3 ? target : [0, 1], 'extra', { opacity: show(phase >= 2) }),
-      mathLabel('qL', phase >= 3 ? 'A·q' : 'q', phase >= 3 ? target : [0, 1], 'extra', [-22, -8], { opacity: show(phase >= 2) }),
+      mathLabel('qL', phase >= 3 ? `${name}·q` : 'q', phase >= 3 ? target : [0, 1], 'extra', [-22, -8], { opacity: show(phase >= 2) }),
       dot('target', target, 'warning', { opacity: show(phase >= 3) }),
     ];
   },
-};
+});
+const singularMatrix = singularMatrixNamed('A');
+const singularMatrixQ = singularMatrixNamed('Q');
 
 /** 10. DetRulesVisual: Fläche, Linearität, Scherung, Kollaps. */
 const detRules = (lang: Lang): FigureSpec => ({
@@ -352,11 +354,12 @@ export const vectorFigures = (lang: Lang): Record<string, FigureSpec> => ({
   vectorAddition,
   subspaceClosure,
   linearCombination: linearCombination({ first: 'v₁', second: 'v₂', target: 'w' }),
-  matrixTimesVector: linearCombination({ first: 'a₁', second: 'a₂', target: 'A·x' }),
+  matrixTimesVector: linearCombination({ first: 'v₁', second: 'v₂', target: 'V·x' }),
   spanGrowth,
   linearDependence,
   basisCoordinates: basisCoordinates(lang),
   singularMatrix,
+  singularMatrixQ,
   detRules: detRules(lang),
   eigenSearch,
   eigenvalueScaling,

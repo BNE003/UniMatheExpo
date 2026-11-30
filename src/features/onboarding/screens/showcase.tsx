@@ -1,7 +1,7 @@
 /**
- * Onboarding-Schritte „Alles in einer App“, „Schritt für Schritt“, Lernplan und – neu für Android –
- * „100 % kostenlos“ (TopicShowcaseOnboardingView, StepByStepOnboardingView,
- * PersonalizedPlanOnboardingView in Views/OnboardingScreens.swift). Die iOS-Schritte
+ * Onboarding-Schritte „Alles in einer App“, „Schritt für Schritt“ und – neu für Android –
+ * „100 % kostenlos“ (TopicShowcaseOnboardingView, StepByStepOnboardingView in
+ * Views/OnboardingScreens.swift). Den persönlichen Lernplan der iOS-App gibt es auf Android nicht. Die iOS-Schritte
  * „3 Tage gratis“ und „Erinnerung vor Ablauf“ samt Kaufseite entfallen: Die App ist kostenlos.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,6 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Line } from 'react-native-svg';
 
 import { Icon } from '@/components/ui';
 import { topicIcon } from '@/content/icons';
@@ -21,11 +20,9 @@ import { manifest } from '@/content/load';
 import type { Lang } from '@/content/types';
 import { MathView } from '@/math/MathView';
 import { escapeHtml } from '@/math/templates';
-import { loadExamDate, loadExamKey } from '@/storage/onboarding';
 import { withAlpha } from '@/theme/tokens';
 
 import { ContinueButton, GlowCircle, OnboardingPage, PageTitle, icon, ob, obFont, shadow, useLayout, type ScreenProps } from '../kit';
-import { DEFAULT_EXAM_KEY, dayRangeLabel, daysUntilExam, examTitle, examsForSubject, planTopicIds, theoryTopics, timelineRanges } from '../plan';
 
 const cont = (lang: Lang) => (lang === 'en' ? 'Continue' : 'Weiter');
 
@@ -280,120 +277,7 @@ export function StepByStepScreen({ lang, step, total, next }: ScreenProps) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Persönlicher Lernplan
-
-/** Themen der Theoriephase: die Lektionen des Plans, sonst die allgemeine Themenliste des Fachs. */
-export function planTheoryTopics(examKey: string, lang: Lang): string[] {
-  const titles = planTopicIds(examKey).flatMap((id) => {
-    const topic = manifest.courses.flatMap((c) => c.topics).find((t) => t.id === id);
-    return topic ? [topic.title[lang]] : [];
-  });
-  return titles.length ? titles : theoryTopics(examKey, lang);
-}
-
-export function PlanScreen({ lang, step, total, next }: ScreenProps) {
-  const { width, height, compact } = useLayout();
-  const examKey = loadExamKey() ?? DEFAULT_EXAM_KEY;
-  const title = examTitle(examKey, lang);
-  const examDate = loadExamDate();
-  const hasDate = examDate !== null;
-  const days = daysUntilExam(examDate);
-  const ranges = timelineRanges(days);
-  const theory = planTheoryTopics(examKey, lang)
-    .map((t) => `• ${t}`)
-    .join('\n');
-  const examCount = examsForSubject(manifest.exams, examKey).length;
-  const phases =
-    lang === 'en'
-      ? [
-          { title: 'Understand the theory step by step', detail: theory, icon: icon('list.number', 'format_list_numbered') },
-          {
-            title: 'Build a problem routine',
-            detail: '• Exercises for every topic\n• From easy to exam level\n• Step-by-step solutions included',
-            icon: icon('calendar.badge.clock', 'event'),
-          },
-          {
-            title: examCount === 1 ? '1 practice exam' : `${examCount} practice exams`,
-            detail: examCount === 1 ? 'Work through the practice exam under exam conditions.' : `Work through ${examCount} practice exams under exam conditions.`,
-            icon: icon('doc.text.magnifyingglass', 'find_in_page'),
-          },
-        ]
-      : [
-          { title: 'Theorie Schritt für Schritt verstehen', detail: theory, icon: icon('list.number', 'format_list_numbered') },
-          {
-            title: 'Aufgabenroutine aufbauen',
-            detail: '• Übungsaufgaben zu jedem Thema\n• Von leicht bis Klausurniveau\n• Schritt-für-Schritt Lösungen inklusive',
-            icon: icon('calendar.badge.clock', 'event'),
-          },
-          {
-            title: examCount === 1 ? '1 Probeklausur' : `${examCount} Probeklausuren`,
-            detail: examCount === 1 ? 'Bearbeite die Probeklausur unter Prüfungsbedingungen.' : `Bearbeite ${examCount} Probeklausuren unter Prüfungsbedingungen.`,
-            icon: icon('doc.text.magnifyingglass', 'find_in_page'),
-          },
-        ];
-  return (
-    <OnboardingPage
-      lang={lang}
-      step={step}
-      total={total}
-      button={<ContinueButton title={lang === 'en' ? 'Start Plan' : 'Plan starten'} onPress={next} arrow={false} large />}
-      decoration={<GlowCircle size={width * 0.76} offsetY={height * 0.16} opacity={0.11} />}>
-      <Text style={[obFont(compact ? 34 : 38, 'bold'), { color: ob.ink }]}>{lang === 'en' ? 'Okay. Here is your plan.' : 'Okay. Hier ist dein Plan.'}</Text>
-      <Text style={[obFont(compact ? 17 : 19, 'medium'), { color: ob.grayStrong }]}>
-        {hasDate
-          ? lang === 'en'
-            ? `Based on your exam in ${days} ${days === 1 ? 'day' : 'days'}, we recommend:`
-            : `Basierend auf deiner Klausur in ${days} ${days === 1 ? 'Tag' : 'Tagen'} empfehlen wir:`
-          : lang === 'en'
-            ? `Without an exam date we plan ${days} days. You can set the date later on the home screen.`
-            : `Ohne Prüfungsdatum planen wir ${days} Tage. Das Datum kannst du später auf der Startseite festlegen.`}
-      </Text>
-      <View style={[styles.goalCard, { maxWidth: Math.min(width * 0.86, 340) }, shadow(10, 0.1, 5)]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={{ fontSize: 30 }}>🎯</Text>
-          <Text numberOfLines={3} style={[obFont(compact ? 24 : 26, 'bold'), { color: ob.ink, flex: 1 }]}>
-            {lang === 'en' ? `Pass ${title} on your first attempt.` : `Bestehe ${title} im ersten Versuch.`}
-          </Text>
-        </View>
-        <Text style={[obFont(compact ? 15 : 16, 'medium'), { color: ob.grayStrong }]}>
-          {lang === 'en'
-            ? 'Your plan stays on the home screen with today’s step and the days left.'
-            : 'Dein Plan steht danach auf der Startseite – mit dem Schritt für heute und den verbleibenden Tagen.'}
-        </Text>
-      </View>
-      <Text style={[obFont(compact ? 28 : 30, 'bold'), { color: ob.ink, marginTop: 6 }]}>{lang === 'en' ? 'How we get you there:' : 'So erreichen wir das:'}</Text>
-      <View style={{ gap: 14, marginBottom: 10 }}>
-        {phases.map((phase, i) => (
-          <View key={i} style={styles.phaseRow}>
-            {i < phases.length - 1 && (
-              <View style={styles.dashed} pointerEvents="none">
-                <Svg width={2} height="100%">
-                  <Line x1={1} y1={0} x2={1} y2="100%" stroke={withAlpha(ob.blue, 0.42)} strokeWidth={2} strokeDasharray={[6, 6]} />
-                </Svg>
-              </View>
-            )}
-            <View style={styles.phaseDot} />
-            <View style={{ flex: 1, gap: 10 }}>
-              <Text style={[obFont(compact ? 20 : 21, 'bold'), { color: ob.blue }]}>{dayRangeLabel(ranges[i], lang)}</Text>
-              <View style={[styles.phaseCard, { maxWidth: Math.min(width * 0.8, 310) }, shadow(8, 0.08, 4)]}>
-                <Icon name={phase.icon} size={20} color={ob.blue} />
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text style={[obFont(compact ? 19 : 20, 'bold'), { color: ob.ink }]}>{phase.title}</Text>
-                  <Text style={[obFont(compact ? 14 : 15, 'medium'), { color: ob.grayStrong, lineHeight: (compact ? 14 : 15) * 1.45 }]}>
-                    {phase.detail}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </View>
-        ))}
-      </View>
-    </OnboardingPage>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 9. Neu: „100 % kostenlos“ (ersetzt Gratis-Testzeitraum, Erinnerung und Kaufseite)
+// 8. Neu: „100 % kostenlos“ (ersetzt Gratis-Testzeitraum, Erinnerung und Kaufseite)
 
 const FREE_POINTS = [
   { de: 'Keine Werbung', en: 'No ads', icon: icon('nosign', 'block') },
@@ -486,31 +370,6 @@ const styles = StyleSheet.create({
   },
   dots: { flexDirection: 'row', gap: 8, justifyContent: 'center', marginTop: 2 },
   dot: { height: 8, borderRadius: 4 },
-  goalCard: {
-    alignSelf: 'center',
-    width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 8,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderWidth: 1,
-    borderColor: withAlpha(ob.gray, 0.2),
-  },
-  phaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  dashed: { position: 'absolute', left: 9, top: 12, bottom: -14, width: 2 },
-  phaseDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: ob.blue, marginLeft: 4, marginRight: 4, marginTop: 8 },
-  phaseCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderWidth: 1,
-    borderColor: withAlpha(ob.gray, 0.2),
-  },
   hero: { backgroundColor: withAlpha(ob.blue, 0.12), alignItems: 'center', justifyContent: 'center' },
   freeContent: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   badge: {

@@ -433,17 +433,17 @@
     "Then D: the result of D · R is a wide rectangle. Dashed: R · D for comparison. So R · D ≠ D · R."
   ],
   "matrixTimesVector": [
-    "A has the columns a₁ = (2, 1) and a₂ = (1, 2). We compute A · x for x = (1, 2).",
-    "The 2nd entry of x is 2: column a₂ is doubled → 2 · a₂ = (2, 4).",
-    "The 1st entry of x is 1: a₁ once. We attach 2 · a₂ to the tip of a₁.",
-    "A · x = 1 · a₁ + 2 · a₂ = (4, 5). Matrix times vector is a linear combination of the columns!"
+    "V has the columns v₁ = (2, 1) and v₂ = (1, 2). We compute V · x for x = (1, 2).",
+    "The 2nd entry of x is 2: column v₂ is doubled → 2 · v₂ = (2, 4).",
+    "The 1st entry of x is 1: v₁ once. We attach 2 · v₂ to the tip of v₁.",
+    "V · x = 1 · v₁ + 2 · v₂ = (4, 5). Matrix times vector is a linear combination of the columns!"
   ],
   "matrixTransform": [
     "Before: e₁ = (1, 0), e₂ = (0, 1), the unit square and the vector x = (1, 2).",
-    "A = (2 1; 0 1) sends e₁ to A · e₁ = (2, 0) – exactly the 1st column of A.",
-    "e₂ lands on A · e₂ = (1, 1) – exactly the 2nd column of A.",
+    "M = (2 1; 0 1) sends e₁ to M · e₁ = (2, 0) – exactly the 1st column of M.",
+    "e₂ lands on M · e₂ = (1, 1) – exactly the 2nd column of M.",
     "The whole grid follows: grid lines stay straight, parallel and evenly spaced. The square becomes a parallelogram.",
-    "x = (1, 2) lands at A · x = 1 · (2, 0) + 2 · (1, 1) = (4, 2) – the same coordinates in the new grid."
+    "x = (1, 2) lands at M · x = 1 · (2, 0) + 2 · (1, 1) = (4, 2) – the same coordinates in the new grid."
   ],
   "meanValue": [
     "f(x) = x² on the interval [0, 2].",
@@ -641,6 +641,12 @@
     "A squashes the whole plane onto a line: the grid collapses, the square becomes a segment.",
     "Take two different vectors p = (2, 0) and q = (0, 1) …",
     "… both land at A · p = A · q = (2, 4). From (2, 4) you can no longer tell where you came from: A is not invertible."
+  ],
+  "singularMatrixQ": [
+    "Q = (1 2; 2 4). The columns (1, 2) and (2, 4) point in the same direction – the second is twice the first.",
+    "Q squashes the whole plane onto a line: the grid collapses, the square becomes a segment.",
+    "Take two different vectors p = (2, 0) and q = (0, 1) …",
+    "… both land at Q · p = Q · q = (2, 4). From (2, 4) you can no longer tell where you came from: Q is not invertible."
   ],
   "spanGrowth": [
     "A single vector v₁ = (2, 1).",

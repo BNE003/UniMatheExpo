@@ -45,11 +45,15 @@ import {
 const AnimatedPath = createAnimatedComponent(Path);
 const AnimatedG = createAnimatedComponent(G);
 
-const START_DELAY = 1200;
-const PHASE_INTERVAL = 2600;
+/**
+ * Wie lange ein Schritt stehen bleibt (wie iOS holdNanoseconds): genug Zeit zum Lesen der
+ * Bildunterschrift, mindestens 3,5 s, längere Texte bis zu 7 s.
+ */
+const holdMs = (caption: string | undefined) => Math.min(7000, Math.max(3500, 2000 + (caption?.length ?? 0) * 30));
 /** Zeitfenster eines Übergangs; muss länger sein als die längste Verzögerung + Dauer eines Elements. */
 const TRANSITION_WINDOW = 2400;
-const DEFAULT_DURATION = 900;
+/** Übergangsdauer wie iOS (.easeInOut(duration: 1.2)) */
+const DEFAULT_DURATION = 1200;
 
 export function namedColor(colors: Palette, name: ColorName): string {
   switch (name) {
@@ -130,11 +134,11 @@ export function AnimatedFigure({ spec, captions }: Props) {
       setPhase(next);
       position.set(next - 1);
       position.set(withTiming(next, { duration: TRANSITION_WINDOW, easing: Easing.linear }));
-      timers.push(setTimeout(() => advance(next + 1), PHASE_INTERVAL));
+      timers.push(setTimeout(() => advance(next + 1), holdMs(captions[next])));
     };
-    timers.push(setTimeout(() => advance(1), START_DELAY));
+    timers.push(setTimeout(() => advance(1), holdMs(captions[0])));
     return () => timers.forEach(clearTimeout);
-  }, [runId, captions.length, position]);
+  }, [runId, captions, position]);
 
   const grid = useMemo(
     () => (width > 0 && spec.showGrid !== false ? coordinateGridPaths(spec.window, width, height) : null),

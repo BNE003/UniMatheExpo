@@ -155,6 +155,59 @@ mjx-container { color: var(--text-color) !important; }
   letter-spacing: 1px;
 }
 
+/* ---------- Verständnisfrage (LessonCheckView) ---------- */
+
+.check {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface-strong);
+  border: 1px solid var(--hairline);
+}
+.check-question { margin-bottom: 12px; font-size: calc(16px * var(--font-scale)); }
+.check-options { display: flex; flex-direction: column; gap: 10px; }
+.check-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.check-option:active { background: var(--subtle); }
+.check-letter {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-color);
+  background: var(--subtle);
+  transition: background-color 0.2s, color 0.2s;
+}
+.check-text { flex: 1; min-width: 0; }
+.check-option.correct { border-color: color-mix(in srgb, var(--success-color) 60%, transparent); }
+.check-option.correct .check-letter { background: var(--success-color); color: #fff; }
+.check-option.wrong { border-color: color-mix(in srgb, var(--medium-color) 60%, transparent); }
+.check-option.wrong .check-letter { background: var(--medium-color); color: #fff; }
+.check-feedback {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  animation: um-fade-up 0.25s ease-out;
+}
+.check-feedback.ok { background: color-mix(in srgb, var(--success-color) 10%, transparent); }
+.check-feedback.no { background: color-mix(in srgb, var(--medium-color) 10%, transparent); }
+.check-verdict { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.check-feedback.ok .check-verdict { color: var(--success-color); }
+.check-feedback.no .check-verdict { color: var(--medium-color); }
+@keyframes um-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
 /* ---------- Zusammenfassungen und Übungen (LaTeXView.swift) ---------- */
 
 .content-container, .exercise {

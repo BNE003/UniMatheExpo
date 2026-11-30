@@ -7,7 +7,6 @@ import { useTabBarInset } from '@/components/FloatingTabBar';
 import { CourseCard } from '@/components/TopicCards';
 import { PressableScale, ScreenBackground, StatusBarScrim } from '@/components/ui';
 import { manifest } from '@/content/load';
-import { PlanCard } from '@/features/plan/PlanCard';
 import { useLang, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { displayFont, withAlpha } from '@/theme/tokens';
@@ -36,7 +35,6 @@ export default function HomeScreen() {
           <Text style={titleStyle}>{t('home.title1')}</Text>
           <Text style={titleStyle}>{t('home.title2')}</Text>
         </View>
-        <PlanCard />
         <View style={styles.list}>
           {manifest.courses.map((course) => (
             <PressableScale

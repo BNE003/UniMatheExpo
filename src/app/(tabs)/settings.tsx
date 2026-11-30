@@ -10,12 +10,12 @@ import Svg, { Circle, Rect } from 'react-native-svg';
 
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Icon, StatusBarScrim } from '@/components/ui';
-import { appName, imprint, links } from '@/config/links';
+import { appName, copyrightOwner, links } from '@/config/links';
 import { useRestartOnboarding } from '@/features/onboarding/control';
 import { icons, type IconName } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { Lang } from '@/content/types';
-import { openSupportMail, openWebPage, rateApp } from '@/features/settings/actions';
+import { openWebPage, rateApp } from '@/features/settings/actions';
 import { useLang, useSetLang, useT } from '@/i18n';
 import { useTheme, type AppearancePreference } from '@/theme/ThemeProvider';
 import { appFont, withAlpha } from '@/theme/tokens';
@@ -86,7 +86,7 @@ function ActionRow({ icon, color, title, onPress }: { icon: IconName; color: str
 }
 
 /** Auswahl von unten (iOS: ActionSheet „Rechtliche Informationen“). */
-function LegalSheet({ visible, onClose, onImprint }: { visible: boolean; onClose: () => void; onImprint: () => void }) {
+function LegalSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -109,37 +109,11 @@ function LegalSheet({ visible, onClose, onImprint }: { visible: boolean; onClose
         <Text style={[appFont(15, 'semibold'), styles.sheetTitle, { color: colors.textSecondary }]}>{t('settings.legalTitle')}</Text>
         <Text style={[appFont(13), styles.sheetTitle, { color: colors.textSecondary }]}>{t('settings.legalMessage')}</Text>
         <View style={[styles.sheetRule, { backgroundColor: colors.hairline }]} />
-        {option(t('settings.imprint'), onImprint)}
+        {option(t('settings.imprint'), () => openWebPage(links.imprint))}
         {option(t('settings.privacy'), () => openWebPage(links.privacy))}
         {option(t('settings.terms'), () => openWebPage(links.terms))}
         <View style={[styles.sheetRule, { backgroundColor: colors.hairline }]} />
         {option(t('settings.cancel'), () => undefined, true)}
-      </View>
-    </Modal>
-  );
-}
-
-/** Impressum (ImpressumView). */
-function ImprintModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { colors } = useTheme();
-  const t = useT();
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={[styles.imprint, { backgroundColor: colors.background, paddingTop: insets.top + 12 }]}>
-        <View style={styles.imprintHead}>
-          <Text style={[appFont(17, 'semibold'), { color: colors.text }]}>{t('settings.imprint')}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('settings.close')} onPress={onClose} hitSlop={12}>
-            <Icon name={icons.closeCircle} size={26} color={withAlpha(colors.text, 0.7)} />
-          </Pressable>
-        </View>
-        <Text style={[appFont(28, 'bold'), { color: colors.text }]}>{t('settings.imprint')}</Text>
-        <View style={[styles.imprintCard, { backgroundColor: colors.surface, shadowColor: '#000' }]}>
-          <Text style={[appFont(15), { color: colors.textSecondary }]}>{t('settings.imprintApp', { app: appName })}</Text>
-          <Text style={[appFont(17, 'semibold'), { color: colors.text }]}>{imprint.name}</Text>
-          <Text style={[appFont(17), { color: colors.text }]}>{imprint.street}</Text>
-          <Text style={[appFont(17), { color: colors.text }]}>{imprint.city}</Text>
-        </View>
       </View>
     </Modal>
   );
@@ -154,7 +128,6 @@ export default function SettingsScreen() {
   const restartOnboarding = useRestartOnboarding();
   const tabBarInset = useTabBarInset();
   const [legalOpen, setLegalOpen] = useState(false);
-  const [imprintOpen, setImprintOpen] = useState(false);
 
   const languages: { value: Lang; label: string; icon: IconName }[] = [
     { value: 'de', label: 'Deutsch', icon: icons.flag },
@@ -193,7 +166,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Section>
-          <ActionRow icon={icons.mail} color="#007AFF" title={t('settings.support')} onPress={() => openSupportMail(t('settings.mailSubject'))} />
+          <ActionRow icon={icons.mail} color="#007AFF" title={t('settings.support')} onPress={() => openWebPage(links.support)} />
           <ActionRow icon={icons.feedback} color="#34C759" title={t('settings.feedback')} onPress={() => openWebPage(links.feedback)} />
           <ActionRow icon={icons.star} color="#FFCC00" title={t('settings.rate')} onPress={rateApp} />
           <ActionRow icon={icons.legal} color="#AF52DE" title={t('settings.legal')} onPress={() => setLegalOpen(true)} />
@@ -211,7 +184,7 @@ export default function SettingsScreen() {
             {appName}
           </Text>
           <Text style={[appFont(12), { color: colors.textSecondary }]}>
-            {t('settings.copyright', { year: String(new Date().getFullYear()), owner: imprint.name })}
+            {t('settings.copyright', { year: String(new Date().getFullYear()), owner: copyrightOwner })}
           </Text>
           <Text style={[appFont(13), { color: colors.textSecondary }]}>{t('settings.free')}</Text>
           <Text style={[appFont(12), { color: colors.textSecondary }]}>{t('settings.version', { version, content })}</Text>
@@ -219,8 +192,7 @@ export default function SettingsScreen() {
       </ScrollView>
       <StatusBarScrim />
 
-      <LegalSheet visible={legalOpen} onClose={() => setLegalOpen(false)} onImprint={() => setImprintOpen(true)} />
-      <ImprintModal visible={imprintOpen} onClose={() => setImprintOpen(false)} />
+      <LegalSheet visible={legalOpen} onClose={() => setLegalOpen(false)} />
     </View>
   );
 }
@@ -251,15 +223,4 @@ const styles = StyleSheet.create({
   sheetTitle: { textAlign: 'center', paddingHorizontal: 24, marginBottom: 4 },
   sheetRule: { height: StyleSheet.hairlineWidth, marginTop: 8 },
   sheetOption: { paddingVertical: 16, alignItems: 'center' },
-  imprint: { flex: 1, paddingHorizontal: 24, gap: 24 },
-  imprintHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  imprintCard: {
-    padding: 20,
-    gap: 12,
-    borderRadius: 12,
-    elevation: 2,
-    shadowOpacity: 0.08,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-  },
 });

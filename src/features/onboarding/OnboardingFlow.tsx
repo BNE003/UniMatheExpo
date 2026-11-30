@@ -1,6 +1,6 @@
 /**
  * Ablauf des Onboardings (OnboardingCoordinator.swift, OnboardingManager.swift).
- * Neun Schritte; die iOS-Schritte „3 Tage gratis“, „Erinnerung vor Ablauf“ und die Kaufseite
+ * Acht Schritte (ohne den Lernplan der iOS-App); die iOS-Schritte „3 Tage gratis“, „Erinnerung vor Ablauf“ und die Kaufseite
  * sind durch „100 % kostenlos“ ersetzt. Seitenwechsel bewusst ruhig: kurzes Einblenden mit
  * kleiner Verschiebung, ohne Federeffekt.
  * Die Android-Zurück-Taste geht einen Schritt zurück.
@@ -17,7 +17,7 @@ import { ForcedScheme } from '@/theme/ThemeProvider';
 import { OnboardingSkipContext, ob, type ScreenProps } from './kit';
 import { ExamSelectScreen } from './screens/exam';
 import { DiagnosisScreen, ExamPreviewScreen, FeelingScreen, WelcomeScreen } from './screens/intro';
-import { FreeScreen, PlanScreen, StepByStepScreen, TopicsScreen } from './screens/showcase';
+import { FreeScreen, StepByStepScreen, TopicsScreen } from './screens/showcase';
 
 const SCREENS: [string, ComponentType<ScreenProps>][] = [
   ['welcome', WelcomeScreen],
@@ -27,7 +27,6 @@ const SCREENS: [string, ComponentType<ScreenProps>][] = [
   ['miniDiagnosis', DiagnosisScreen],
   ['topicsShowcase', TopicsScreen],
   ['stepByStep', StepByStepScreen],
-  ['personalizedPlan', PlanScreen],
   ['free', FreeScreen],
 ];
 

@@ -8,7 +8,7 @@
  *
  * Die Vorlagen erzeugen nur den Inhalt; Stile und das Setzen der Formeln übernimmt der Renderer.
  */
-import type { Lang, LessonStep } from '@/content/types';
+import type { Lang, LessonCheck, LessonStep } from '@/content/types';
 import { bulletTerm, textBlocks } from '@/domain/lesson';
 
 export function escapeHtml(text: string): string {
@@ -29,8 +29,8 @@ export function richText(text: string): string {
 }
 
 const labels = {
-  de: { keyIdea: 'MERKE', swipe: 'Wischen für mehr' },
-  en: { keyIdea: 'KEY IDEA', swipe: 'Swipe to see more' },
+  de: { keyIdea: 'MERKE', swipe: 'Wischen für mehr', check: 'KURZ GEPRÜFT', correct: 'Richtig.', wrong: 'Nicht ganz.' },
+  en: { keyIdea: 'KEY IDEA', swipe: 'Swipe to see more', check: 'QUICK CHECK', correct: 'Correct.', wrong: 'Not quite.' },
 } as const;
 
 /** Abgesetzte Formel mit Auto-Verkleinern und eigenem Scrollbalken (LessonFormulaView). */
@@ -80,14 +80,50 @@ function tailHtml(step: LessonStep, lang: Lang): string {
 
 /**
  * Inhalt eines Lektionsschritts in der Reihenfolge von ExplanationContent:
- * Text → Grafik → Formel → Erklärung → Merke.
- * Die Grafik ist eine native Komponente; deshalb gibt es bei vorhandener Grafik zwei HTML-Teile.
+ * Text → Grafik → Video → Formel → Erklärung → Merke → Verständnisfrage.
+ * Grafik und Videokarte sind native Komponenten; mit einer davon gibt es zwei HTML-Teile.
+ * Die Verständnisfrage hat ihren eigenen Teil (`checkHtml`), weil sie sich beim Antippen ändert.
  */
 export function lessonStepSegments(step: LessonStep, lang: Lang): { before: string; after: string | null } {
   const before = textBlocksHtml(step.text);
   const after = tailHtml(step, lang);
-  if (step.visual) return { before, after: after || null };
+  if (step.visual || step.video) return { before, after: after || null };
   return { before: before + after, after: null };
+}
+
+const QUESTION_SVG =
+  '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.6v.4"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>';
+
+/**
+ * Verständnisfrage (LessonCheckView): Antwortoptionen A, B, C …; nach dem Antippen werden die
+ * gewählte und die richtige Antwort markiert und die Rückmeldung erscheint. Antippen meldet
+ * `check:<index>` über `data-action`.
+ */
+export function checkHtml(check: LessonCheck, selected: number | null, lang: Lang): string {
+  const answered = selected !== null && selected >= 0 && selected < check.options.length;
+  const options = check.options
+    .map((option, i) => {
+      const state = answered ? (option.correct ? ' correct' : i === selected ? ' wrong' : '') : '';
+      const letter = String.fromCharCode(65 + i);
+      return (
+        `<div class="check-option${state}" data-action="check:${i}" role="button">` +
+        `<span class="check-letter">${letter}</span><div class="check-text lesson-text small">${richText(option.text)}</div></div>`
+      );
+    })
+    .join('');
+  let feedback = '';
+  if (answered) {
+    const option = check.options[selected];
+    feedback =
+      `<div class="check-feedback ${option.correct ? 'ok' : 'no'}"><div class="check-verdict">${option.correct ? labels[lang].correct : labels[lang].wrong}</div>` +
+      (option.feedback ? `<div class="lesson-text small">${richText(option.feedback)}</div>` : '') +
+      '</div>';
+  }
+  return (
+    `<div class="check"><div class="insight-head">${QUESTION_SVG}<span>${labels[lang].check}</span></div>` +
+    (check.question ? `<div class="check-question lesson-text bold">${richText(check.question)}</div>` : '') +
+    `<div class="check-options">${options}</div>${feedback}</div>`
+  );
 }
 
 /** Zusammenfassung (TopicDetailView → LaTeXView mit markdownContent). */

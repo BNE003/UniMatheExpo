@@ -1,6 +1,6 @@
 /**
  * Inhalt eines Lektionsschritts (ExplanationContent, ContentView.swift:1303):
- * „SCHRITT 01“ → Text → Grafik → Formel → Erklärung → Merke.
+ * „SCHRITT 01“ → Text → Grafik → Video → Formel → Erklärung → Merke → Verständnisfrage.
  *
  * Flüssiger Schrittwechsel: Die beiden Formel-WebViews (vor und nach der Grafik) werden einmal
  * geladen und danach nur noch mit neuem HTML gefüttert – das Neuladen des Renderers kostete pro
@@ -14,11 +14,13 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 import type { LessonStep } from '@/content/types';
 import { useLang, useT } from '@/i18n';
 import { MathView, type RenderInfo } from '@/math/MathView';
-import { lessonStepSegments } from '@/math/templates';
+import { checkHtml, lessonStepSegments } from '@/math/templates';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont } from '@/theme/tokens';
 import { AnimatedFigure } from '@/visuals/AnimatedFigure';
 import { resolveFigure } from '@/visuals/registry';
+
+import { LessonVideoCard } from './LessonVideoCard';
 
 const GAP = 20;
 /** Spätestens dann zeigen, auch wenn eine Rückmeldung des Renderers ausbleibt */
@@ -38,12 +40,21 @@ export function StepContent({ step, stepNumber }: { step: LessonStep; stepNumber
   const figure = useMemo(() => (step.visual ? resolveFigure(step.visual, lang) : undefined), [step.visual, lang]);
   const afterHtml = segments.after ?? '';
 
+  // Verständnisfrage: gewählte Antwort gehört zum Schritt; beim Schrittwechsel wieder offen.
+  const [answer, setAnswer] = useState<{ stepId: string; index: number } | null>(null);
+  const selected = answer?.stepId === step.id ? answer.index : null;
+  const questionHtml = step.check ? checkHtml(step.check, selected, lang) : '';
+  const openQuestionHtml = step.check ? checkHtml(step.check, null, lang) : '';
+  const [doneCheck, setDoneCheck] = useState<string | null>(null);
+
   // Zuletzt fertig gesetztes HTML je WebView; der Schritt ist bereit, wenn beide zum aktuellen passen.
   const [doneBefore, setDoneBefore] = useState<string | null>(null);
   const [doneAfter, setDoneAfter] = useState<string | null>(null);
   const [timedOut, setTimedOut] = useState<string | null>(null);
   const stepKey = `${segments.before}\u0000${afterHtml}`;
-  const ready = (doneBefore === segments.before && doneAfter === afterHtml) || timedOut === stepKey;
+  // Die Frage zählt nur in ihrer unbeantworteten Form; Antippen soll nichts ausblenden.
+  const checkReady = !step.check || selected !== null || doneCheck === openQuestionHtml;
+  const ready = (doneBefore === segments.before && doneAfter === afterHtml && checkReady) || timedOut === stepKey;
 
   useEffect(() => {
     if (ready) return;
@@ -79,12 +90,24 @@ export function StepContent({ step, stepNumber }: { step: LessonStep; stepNumber
           onRendered={(info: RenderInfo) => setDoneBefore(info.html)}
         />
         {figure && <AnimatedFigure key={stepNumber} spec={figure.spec} captions={figure.captions} />}
+        {step.video && <LessonVideoCard key={step.video.id} video={step.video} />}
         {/* Immer vorhanden (bei leerem Inhalt 0 hoch), damit die WebView nicht neu geladen werden muss */}
         <MathView
           html={afterHtml}
           estimatedHeight={0}
           style={afterHtml ? undefined : styles.collapsed}
           onRendered={(info: RenderInfo) => setDoneAfter(info.html)}
+        />
+        {/* Ebenfalls dauerhaft geladen; Antippen einer Antwort meldet „check:<n>“ */}
+        <MathView
+          html={questionHtml}
+          estimatedHeight={0}
+          style={questionHtml ? undefined : styles.collapsed}
+          onRendered={(info: RenderInfo) => setDoneCheck(info.html)}
+          onAction={(value) => {
+            const index = Number(value.replace('check:', ''));
+            if (value.startsWith('check:') && Number.isInteger(index)) setAnswer({ stepId: step.id, index });
+          }}
         />
       </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.spinner, spinnerStyle]}>

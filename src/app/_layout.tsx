@@ -67,6 +67,8 @@ function RootStack() {
         <Stack.Screen name="exercise/[topicId]/[exerciseId]" />
         {/* Lektion als Vollbild ohne Kopf- und Tab-Leiste (InteractiveLearningView) */}
         <Stack.Screen name="lesson/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+        {/* Lernvideo im Vollbild quer (dreht selbst, siehe src/app/video.tsx) */}
+        <Stack.Screen name="video" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
       </Stack>
     </OnboardingRestartContext.Provider>
   );

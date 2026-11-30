@@ -9,7 +9,7 @@ import { Icon, PressableScale, ScreenBackground, StatusBarScrim } from '@/compon
 import { icons, topicIcon } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { ExamEntry } from '@/content/types';
-import { subjectKey } from '@/features/onboarding/plan';
+import { subjectKey } from '@/features/onboarding/subjects';
 import { useLang, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
@@ -94,7 +94,7 @@ export default function ExamsScreen() {
   const insets = useSafeAreaInsets();
   const subjects = useSubjects();
   const tabBarInset = useTabBarInset();
-  // Die Startseite (Lernplan) kann ein Fach vorwählen: /exams?subject=analysis_1
+  // Ein Link kann ein Fach vorwählen: /exams?subject=analysis_1
   const params = useLocalSearchParams<{ subject?: string }>();
   const [subject, setSubject] = useState<string | null>(params.subject ?? null);
   // Neuer Parameter (Tab schon offen) → Auswahl übernehmen, ohne Effekt-Umweg

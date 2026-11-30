@@ -433,17 +433,17 @@
     "Dann D: Ergebnis von D · R ist ein breites Rechteck. Gestrichelt: R · D zum Vergleich. Also R · D ≠ D · R."
   ],
   "matrixTimesVector": [
-    "A hat die Spalten a₁ = (2, 1) und a₂ = (1, 2). Wir berechnen A · x für x = (1, 2).",
-    "Der 2. Eintrag von x ist 2: Spalte a₂ wird verdoppelt → 2 · a₂ = (2, 4).",
-    "Der 1. Eintrag von x ist 1: a₁ einmal. Wir hängen 2 · a₂ an die Spitze von a₁.",
-    "A · x = 1 · a₁ + 2 · a₂ = (4, 5). Matrix mal Vektor ist eine Linearkombination der Spalten!"
+    "V hat die Spalten v₁ = (2, 1) und v₂ = (1, 2). Wir berechnen V · x für x = (1, 2).",
+    "Der 2. Eintrag von x ist 2: Spalte v₂ wird verdoppelt → 2 · v₂ = (2, 4).",
+    "Der 1. Eintrag von x ist 1: v₁ einmal. Wir hängen 2 · v₂ an die Spitze von v₁.",
+    "V · x = 1 · v₁ + 2 · v₂ = (4, 5). Matrix mal Vektor ist eine Linearkombination der Spalten!"
   ],
   "matrixTransform": [
     "Vorher: e₁ = (1, 0), e₂ = (0, 1), das Einheitsquadrat und der Vektor x = (1, 2).",
-    "A = (2 1; 0 1) schickt e₁ auf A · e₁ = (2, 0) – genau die 1. Spalte von A.",
-    "e₂ landet auf A · e₂ = (1, 1) – genau die 2. Spalte von A.",
+    "M = (2 1; 0 1) schickt e₁ auf M · e₁ = (2, 0) – genau die 1. Spalte von M.",
+    "e₂ landet auf M · e₂ = (1, 1) – genau die 2. Spalte von M.",
     "Das ganze Gitter folgt: Gitterlinien bleiben gerade, parallel und gleichmäßig verteilt. Das Quadrat wird zum Parallelogramm.",
-    "x = (1, 2) landet bei A · x = 1 · (2, 0) + 2 · (1, 1) = (4, 2) – dieselben Koordinaten im neuen Gitter."
+    "x = (1, 2) landet bei M · x = 1 · (2, 0) + 2 · (1, 1) = (4, 2) – dieselben Koordinaten im neuen Gitter."
   ],
   "meanValue": [
     "f(x) = x² auf dem Intervall [0, 2].",
@@ -641,6 +641,12 @@
     "A quetscht die ganze Ebene auf eine Gerade: Das Gitter fällt zusammen, das Quadrat wird zu einer Strecke.",
     "Nimm zwei verschiedene Vektoren p = (2, 0) und q = (0, 1) …",
     "… beide landen bei A · p = A · q = (2, 4). Aus (2, 4) kann man nicht mehr ablesen, woher man kam: A ist nicht umkehrbar."
+  ],
+  "singularMatrixQ": [
+    "Q = (1 2; 2 4). Die Spalten (1, 2) und (2, 4) zeigen in dieselbe Richtung – die zweite ist das Doppelte der ersten.",
+    "Q quetscht die ganze Ebene auf eine Gerade: Das Gitter fällt zusammen, das Quadrat wird zu einer Strecke.",
+    "Nimm zwei verschiedene Vektoren p = (2, 0) und q = (0, 1) …",
+    "… beide landen bei Q · p = Q · q = (2, 4). Aus (2, 4) kann man nicht mehr ablesen, woher man kam: Q ist nicht umkehrbar."
   ],
   "spanGrowth": [
     "Ein einzelner Vektor v₁ = (2, 1).",

@@ -27,6 +27,28 @@ export interface LessonStep {
   visual?: string;
   /** Hervorgehobene Kernaussage ("Merke"). */
   insight?: string;
+  /** Eingebettetes Erklärvideo (16:9, wird im Vollbild quer abgespielt). */
+  video?: LessonVideo;
+  /** Kurze Verständnisfrage mit Antwortoptionen und Rückmeldung. */
+  check?: LessonCheck;
+}
+
+/** Erklärvideo (LessonVideo in LessonVideoView.swift), gehostet auf Cloudflare R2. */
+export interface LessonVideo {
+  /** Kennung aus dem Videokonzept, z. B. "VR-V2" */
+  id: string;
+  title: string;
+  url: string;
+  poster?: string;
+  durationSeconds?: number;
+  /** Kernaussage, falls das Video nicht laden kann */
+  summary?: string;
+}
+
+/** Verständnisfrage (LessonCheck). Ohne `question` steht die Frage im Schritttext. */
+export interface LessonCheck {
+  question?: string;
+  options: { text: string; correct: boolean; feedback?: string }[];
 }
 
 export interface Lesson {

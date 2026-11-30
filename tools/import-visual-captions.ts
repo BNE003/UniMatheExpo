@@ -23,6 +23,12 @@ interface Caption {
   en?: string;
 }
 
+/**
+ * Werte für String-Interpolation `\(name)` in Bildunterschriften: Standardwerte aus dem Struct
+ * (`var name: String = "A"`), überschrieben durch die Argumente im `switch` (`…Visual(name: "Q")`).
+ */
+let interpolation: Record<string, string> = {};
+
 /** Swift-Stringliteral ab Position `i` (zeigt auf das öffnende "). */
 function readString(src: string, i: number): { value: string; end: number } {
   let value = '';
@@ -31,7 +37,14 @@ function readString(src: string, i: number): { value: string; end: number } {
     const ch = src[j];
     if (ch === '\\') {
       const next = src[j + 1];
-      if (next === '(') throw new Error(`String-Interpolation in Bildunterschrift bei Offset ${j}`);
+      if (next === '(') {
+        const close = src.indexOf(')', j);
+        const key = src.slice(j + 2, close).trim();
+        if (!(key in interpolation)) throw new Error(`String-Interpolation \\(${key}) in Bildunterschrift bei Offset ${j} ohne Wert`);
+        value += interpolation[key];
+        j = close + 1;
+        continue;
+      }
       value += next === 'n' ? '\n' : next === 't' ? '\t' : next;
       j += 2;
       continue;
@@ -132,12 +145,17 @@ cases.forEach((m, idx) => {
   const expr = switchSrc.slice(exprStart, exprEnd);
 
   let captions: Caption[] | null = null;
+  interpolation = {};
   if (/\bcaption:/.test(expr)) captions = frameCaptions(expr);
   else if (/captions:\s*\[/.test(expr)) captions = firstCaptionArray(expr);
   else {
     const struct = /^\s*([A-Za-z0-9]+)\(/.exec(expr)?.[1];
     if (!struct) throw new Error(`${name}: Ausdruck nicht erkannt`);
-    captions = firstCaptionArray(structBody(struct));
+    const body = structBody(struct);
+    for (const d of body.matchAll(/\bvar (\w+): String = "([^"\\]*)"/g)) interpolation[d[1]] = d[2];
+    const args = expr.slice(expr.indexOf('(') + 1, expr.indexOf(')'));
+    for (const a of args.matchAll(/(\w+):\s*"([^"\\]*)"/g)) interpolation[a[1]] = a[2];
+    captions = firstCaptionArray(body);
   }
   if (!captions?.length) throw new Error(`${name}: keine Bildunterschriften gefunden`);
 

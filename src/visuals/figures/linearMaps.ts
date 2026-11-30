@@ -101,7 +101,7 @@ const kernelImage = (labels: { kernel: string; image: string }): FigureSpec => (
   ],
 });
 
-/** MatrixTransformVisual (:938): A = (2 1; 0 1) verformt das Gitter. */
+/** MatrixTransformVisual (:938): M = (2 1; 0 1) verformt das Gitter. */
 const matrixTransform: FigureSpec = {
   window: { xMin: -1.5, xMax: 5, yMin: -1.5, yMax: 5 },
   scene: (phase) => {
@@ -114,11 +114,11 @@ const matrixTransform: FigureSpec = {
       { key: 'grid', kind: 'grid', a: gridA, b: gridB, color: 'first', alpha: 0.35, width: 1 },
       { key: 'cell', kind: 'path', closed: true, subpaths: [parallelogram(gridA, gridB)], fill: { color: 'first', alpha: 0.18 } },
       { key: 'x', kind: 'arrow', from: ORIGIN, to: x, color: 'result' },
-      { key: 'xL', kind: 'label', text: phase >= 4 ? 'A·x' : 'x', at: x, color: 'result', offset: [14, -10] },
+      { key: 'xL', kind: 'label', text: phase >= 4 ? 'M·x' : 'x', at: x, color: 'result', offset: [14, -10] },
       { key: 'c1', kind: 'arrow', from: ORIGIN, to: col1, color: 'first', width: 4 },
-      { key: 'c1L', kind: 'label', text: phase >= 1 ? 'A·e₁' : 'e₁', at: col1, color: 'first', offset: [4, 16] },
+      { key: 'c1L', kind: 'label', text: phase >= 1 ? 'M·e₁' : 'e₁', at: col1, color: 'first', offset: [4, 16] },
       { key: 'c2', kind: 'arrow', from: ORIGIN, to: col2, color: 'second', width: 4 },
-      { key: 'c2L', kind: 'label', text: phase >= 2 ? 'A·e₂' : 'e₂', at: col2, color: 'second', offset: [-22, -8] },
+      { key: 'c2L', kind: 'label', text: phase >= 2 ? 'M·e₂' : 'e₂', at: col2, color: 'second', offset: [-22, -8] },
     ];
   },
 };

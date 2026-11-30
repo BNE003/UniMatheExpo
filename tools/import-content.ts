@@ -96,6 +96,24 @@ const MathTopicSchema: z.ZodType<MathTopicJson, z.ZodTypeDef, unknown> = z.lazy(
   }),
 );
 
+/** Erklärvideo im Schritt (LessonVideo in LessonVideoView.swift), gehostet auf Cloudflare R2. */
+const LessonVideoSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  url: z.string().url(),
+  poster: z.string().url().nullish().transform(undef),
+  durationSeconds: z.number().nullish().transform(undef),
+  summary: z.string().nullish().transform(undef),
+});
+
+/** Verständnisfrage im Schritt (LessonCheck). */
+const LessonCheckSchema = z.object({
+  question: z.string().nullish().transform(undef),
+  options: z
+    .array(z.object({ text: z.string(), correct: z.boolean(), feedback: z.string().nullish().transform(undef) }))
+    .min(2),
+});
+
 const LessonSchema = z.object({
   id: z.string().nullish().transform(undef),
   topic: z.string(),
@@ -109,6 +127,8 @@ const LessonSchema = z.object({
         section: z.string().nullish().transform(undef),
         visual: z.string().nullish().transform(undef),
         insight: z.string().nullish().transform(undef),
+        video: LessonVideoSchema.nullish().transform(undef),
+        check: LessonCheckSchema.nullish().transform(undef),
       }),
     )
     .min(1),
@@ -398,7 +418,7 @@ function main() {
   const courses: CourseEntry[] = [];
   const parityRows: string[] = [];
   const visualsUsed = new Map<string, number>();
-  const totals = { topics: 0, lessons: 0, exercises: { de: 0, en: 0 }, steps: { de: 0, en: 0 } };
+  const totals = { topics: 0, lessons: 0, exercises: { de: 0, en: 0 }, steps: { de: 0, en: 0 }, videos: { de: 0, en: 0 } };
 
   for (const [ci, courseIdx] of indexes.de.topics.entries()) {
     const courseLoc = { de: courseIdx, en: indexes.en.topics[ci] };
@@ -458,6 +478,16 @@ function main() {
               if (v) checkTex(v, `${lessonFile} Schritt ${i + 1} ${key}`);
             }
             if (s.formula?.includes('$')) issues.push(`$ in formula: ${lessonFile} Schritt ${i + 1}`);
+            if (s.video?.summary) checkTex(s.video.summary, `${lessonFile} Schritt ${i + 1} video.summary`);
+            if (s.check) {
+              if (s.check.question) checkTex(s.check.question, `${lessonFile} Schritt ${i + 1} check.question`);
+              s.check.options.forEach((o, k) => {
+                checkTex(o.text, `${lessonFile} Schritt ${i + 1} check.option ${k + 1}`);
+                if (o.feedback) checkTex(o.feedback, `${lessonFile} Schritt ${i + 1} check.feedback ${k + 1}`);
+              });
+              if (!s.check.options.some((o) => o.correct)) errors.push(`Verständnisfrage ohne richtige Antwort: ${lessonFile} Schritt ${i + 1}`);
+            }
+            if (s.video) totals.videos[lang]++;
             if (s.visual) visualsUsed.set(s.visual, (visualsUsed.get(s.visual) ?? 0) + 1);
           });
           stats.lessonSteps[lang] = lesson.steps.length;
@@ -653,6 +683,7 @@ function main() {
     '',
     `- Kurse: ${courses.length}, Themen: ${totals.topics}, Lektionen: ${totals.lessons} (DE+EN)`,
     `- Lektionsschritte: DE ${totals.steps.de}, EN ${totals.steps.en}`,
+    `- Lernvideos: DE ${totals.videos.de}, EN ${totals.videos.en}`,
     `- Übungen: DE ${totals.exercises.de}, EN ${totals.exercises.en}`,
     `- Klausuren: ${exams.length} mit ${examExercises} Aufgaben (je Sprache)`,
     `- Verwendete Grafiken: ${visualsUsed.size} verschiedene, ${[...visualsUsed.values()].reduce((a, b) => a + b, 0)} Verwendungen`,

@@ -1,5 +1,5 @@
 /**
- * Aktionen der Einstellungen: Support-Mail, Links, Bewertung (SettingsView.swift, SettingsModel.swift).
+ * Aktionen der Einstellungen: Links (Support, Rechtliches), Bewertung (SettingsView.swift, SettingsModel.swift).
  */
 import * as StoreReview from 'expo-store-review';
 import * as WebBrowser from 'expo-web-browser';
@@ -7,11 +7,6 @@ import { Linking } from 'react-native';
 
 import { links } from '@/config/links';
 import { markReviewAsked, registerLaunchAndShouldAskForReview } from '@/storage/settings';
-
-/** Support: E-Mail-App mit Empfänger und Betreff öffnen (iOS: MFMailComposeViewController bzw. mailto). */
-export function openSupportMail(subject: string) {
-  return Linking.openURL(`mailto:${links.supportMail}?subject=${encodeURIComponent(subject)}`);
-}
 
 /** Webseite im In-App-Browser öffnen (Custom Tabs auf Android). */
 export function openWebPage(url: string) {

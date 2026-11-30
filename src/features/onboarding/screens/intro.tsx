@@ -13,7 +13,7 @@ import { loadDiagnosis, loadExamKey, saveDiagnosis } from '@/storage/onboarding'
 import { withAlpha } from '@/theme/tokens';
 
 import { ContinueButton, GlowCircle, OnboardingPage, PageTitle, cardStyle, icon, ob, obFont, shadow, useLayout, type ScreenProps } from '../kit';
-import { DEFAULT_EXAM_KEY, examTitle, examsForSubject } from '../plan';
+import { DEFAULT_EXAM_KEY, examTitle, examsForSubject } from '../subjects';
 
 const cont = (lang: string) => (lang === 'en' ? 'Continue' : 'Weiter');
 
