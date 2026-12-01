@@ -1,16 +1,16 @@
 # Bericht: Inhaltsimport aus dem SwiftUI-Projekt
 
-Generiert von `tools/import-content.ts`. Quelle: `../../../Desktop/app/UniMatheApp/UniMathe/UniMathe`, Commit `38efb7a1b0`, Inhalts-Hash `d7a68f27a5ea089c`.
+Generiert von `tools/import-content.ts`. Quelle: `../../../Desktop/app/UniMatheApp/UniMathe/UniMathe`, Commit `131e0dec65`, Inhalts-Hash `6f91f7177142eaee`.
 
 ## Umfang
 
 - Kurse: 5, Themen: 48, Lektionen: 96 (DE+EN)
-- Lektionsschritte: DE 1401, EN 1166
-- Lernvideos: DE 60, EN 0
+- Lektionsschritte: DE 1514, EN 1166
+- Lernvideos: DE 96, EN 0
 - Übungen: DE 1360, EN 1360
-- Klausuren: 18 mit 102 Aufgaben (je Sprache)
+- Klausuren: 20 mit 117 Aufgaben (je Sprache)
 - Verwendete Grafiken: 121 verschiedene, 206 Verwendungen
-- Stabile IDs in `tools/content-ids.lock.json`: 1462
+- Stabile IDs in `tools/content-ids.lock.json`: 1477
 
 ## DE/EN-Parität pro Thema
 
@@ -18,21 +18,6 @@ Lektion: Schritte (davon mit Grafik). ⚠︎ = Lektionen unterscheiden sich.
 
 | ID | Thema | Lektion DE | Lektion EN | Übungen DE / EN | |
 |---|---|---|---|---|---|
-| 0.1 | Zahlen & Rechengesetze | 15 (3) | 15 (3) | 24 / 24 | ✓ |
-| 0.2 | Potenzen, Wurzeln & Logarithmen | 14 (2) | 14 (2) | 24 / 24 | ✓ |
-| 0.3 | Terme & Umformungen | 14 (2) | 14 (2) | 24 / 24 | ✓ |
-| 0.4 | Summen- & Produktzeichen | 13 (3) | 13 (3) | 24 / 24 | ✓ |
-| 0.5 | Gleichungen | 15 (2) | 15 (2) | 24 / 24 | ✓ |
-| 0.6 | Ungleichungen & Beträge | 12 (2) | 12 (2) | 24 / 24 | ✓ |
-| 0.7 | Lineare Gleichungssysteme | 11 (1) | 11 (1) | 24 / 24 | ✓ |
-| 0.8 | Funktionen: Grundbegriffe | 12 (3) | 12 (3) | 24 / 24 | ✓ |
-| 0.9 | Polynome & rationale Funktionen | 12 (2) | 12 (2) | 24 / 24 | ✓ |
-| 0.10 | e-Funktion & Logarithmus | 12 (1) | 12 (1) | 24 / 24 | ✓ |
-| 0.11 | Trigonometrie | 12 (2) | 12 (2) | 24 / 24 | ✓ |
-| 0.12 | Ableitungen & Kurvendiskussion | 13 (3) | 13 (3) | 24 / 24 | ✓ |
-| 0.13 | Integrale & Stammfunktionen | 12 (2) | 12 (2) | 24 / 24 | ✓ |
-| 0.14 | Vektoren & Geometrie | 11 (2) | 11 (2) | 24 / 24 | ✓ |
-| 0.15 | Mathematische Sprache & Beweise | 13 (2) | 13 (2) | 24 / 24 | ✓ |
 | 1.1 | Mengen und Abbildungen | 57 (10) | 23 (0) | 42 / 42 | ⚠︎ |
 | 1.2 | Logik | 49 (3) | 29 (0) | 35 / 35 | ⚠︎ |
 | 1.3 | Vollständige Induktion | 49 (2) | 29 (0) | 37 / 37 | ⚠︎ |
@@ -41,11 +26,11 @@ Lektion: Schritte (davon mit Grafik). ⚠︎ = Lektionen unterscheiden sich.
 | 1.6 | Gruppen | 49 (2) | 29 (0) | 42 / 42 | ⚠︎ |
 | 1.7 | Ringe | 49 (1) | 29 (0) | 41 / 41 | ⚠︎ |
 | 1.8 | Körper | 49 (2) | 38 (0) | 36 / 36 | ⚠︎ |
-| 1.9 | Komplexe Zahlen | 20 (3) | 16 (0) | 33 / 33 | ⚠︎ |
-| 2.1 | Folgen und Reihen | 29 (3) | 29 (0) | 33 / 33 | ⚠︎ |
-| 2.2 | Grenzwerte | 23 (3) | 29 (0) | 31 / 31 | ⚠︎ |
-| 2.3 | Differentialrechnung | 27 (5) | 30 (0) | 33 / 33 | ⚠︎ |
-| 2.4 | Integralrechnung | 27 (4) | 29 (0) | 38 / 38 | ⚠︎ |
+| 1.9 | Komplexe Zahlen | 49 (3) | 16 (0) | 33 / 33 | ⚠︎ |
+| 2.1 | Folgen und Reihen | 49 (3) | 29 (0) | 33 / 33 | ⚠︎ |
+| 2.2 | Grenzwerte | 45 (3) | 29 (0) | 31 / 31 | ⚠︎ |
+| 2.3 | Differentialrechnung | 47 (5) | 30 (0) | 33 / 33 | ⚠︎ |
+| 2.4 | Integralrechnung | 49 (4) | 29 (0) | 38 / 38 | ⚠︎ |
 | 2.5 | Mehrdimensionale Analysis | 27 (4) | 29 (0) | 37 / 37 | ⚠︎ |
 | 3.1 | Vektorräume | 50 (6) | 25 (0) | 31 / 31 | ⚠︎ |
 | 3.2 | Matrizen | 51 (4) | 35 (0) | 33 / 33 | ⚠︎ |
@@ -66,6 +51,21 @@ Lektion: Schritte (davon mit Grafik). ⚠︎ = Lektionen unterscheiden sich.
 | 4.12 | Eigenwerte numerisch | 29 (2) | 29 (2) | 24 / 24 | ✓ |
 | 4.13 | Einschrittverfahren für DGL | 31 (2) | 31 (2) | 24 / 24 | ✓ |
 | 4.14 | Steife DGL & Mehrschrittverfahren | 27 (2) | 27 (2) | 24 / 24 | ✓ |
+| 0.1 | Zahlen & Rechengesetze | 15 (3) | 15 (3) | 24 / 24 | ✓ |
+| 0.2 | Potenzen, Wurzeln & Logarithmen | 14 (2) | 14 (2) | 24 / 24 | ✓ |
+| 0.3 | Terme & Umformungen | 14 (2) | 14 (2) | 24 / 24 | ✓ |
+| 0.4 | Summen- & Produktzeichen | 13 (3) | 13 (3) | 24 / 24 | ✓ |
+| 0.5 | Gleichungen | 15 (2) | 15 (2) | 24 / 24 | ✓ |
+| 0.6 | Ungleichungen & Beträge | 12 (2) | 12 (2) | 24 / 24 | ✓ |
+| 0.7 | Lineare Gleichungssysteme | 11 (1) | 11 (1) | 24 / 24 | ✓ |
+| 0.8 | Funktionen: Grundbegriffe | 12 (3) | 12 (3) | 24 / 24 | ✓ |
+| 0.9 | Polynome & rationale Funktionen | 12 (2) | 12 (2) | 24 / 24 | ✓ |
+| 0.10 | e-Funktion & Logarithmus | 12 (1) | 12 (1) | 24 / 24 | ✓ |
+| 0.11 | Trigonometrie | 12 (2) | 12 (2) | 24 / 24 | ✓ |
+| 0.12 | Ableitungen & Kurvendiskussion | 13 (3) | 13 (3) | 24 / 24 | ✓ |
+| 0.13 | Integrale & Stammfunktionen | 12 (2) | 12 (2) | 24 / 24 | ✓ |
+| 0.14 | Vektoren & Geometrie | 11 (2) | 11 (2) | 24 / 24 | ✓ |
+| 0.15 | Mathematische Sprache & Beweise | 13 (2) | 13 (2) | 24 / 24 | ✓ |
 
 ## LaTeX-Auffälligkeiten
 
