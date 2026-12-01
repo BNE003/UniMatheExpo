@@ -112,6 +112,16 @@ export const icons = {
   videoPlaceholder: { ios: 'function', android: 'functions' },
   rotate: { ios: 'rotate.right', android: 'screen_rotation' },
   warning: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
+  // Klausuren (ÜbungsklausurenView.swift, ExamDetailView.swift)
+  search: { ios: 'magnifyingglass', android: 'search' },
+  searchEmpty: { ios: 'doc.text.magnifyingglass', android: 'search_off' },
+  clockOutline: { ios: 'clock', android: 'schedule' },
+  lightbulbOutline: { ios: 'lightbulb', android: 'lightbulb' },
+  chevronUp: { ios: 'chevron.up', android: 'expand_less' },
+  chevronDown: { ios: 'chevron.down', android: 'expand_more' },
+  circle: { ios: 'circle', android: 'radio_button_unchecked' },
+  flagCheckered: { ios: 'flag.checkered', android: 'sports_score' },
+  warningOutline: { ios: 'exclamationmark.triangle', android: 'warning' },
 } as const satisfies Record<string, IconName>;
 
 export const knownSfSymbols = (): string[] => Object.keys(SF_TO_MATERIAL);

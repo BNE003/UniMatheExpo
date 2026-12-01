@@ -11,14 +11,15 @@ import { join, resolve } from 'node:path';
 
 import type { ExerciseFile, Lang, Lesson, Summary } from '../src/content/types';
 import {
-  examExerciseHtml,
-  examStepsHtml,
+  examDescriptionHtml,
+  examStepBodyHtml,
   exerciseDetailHtml,
   exerciseListHtml,
   exerciseStepsHtml,
   lessonStepSegments,
   summaryHtml,
 } from '../src/math/templates';
+import { parseSolutionStep } from '../src/domain/exam';
 import { webColors } from '../src/theme/tokens';
 
 const ROOT = resolve(__dirname, '..');
@@ -69,7 +70,7 @@ items.push({
   html: (() => {
     const exam = JSON.parse(readFileSync(join(ROOT, 'assets/content', lang, 'exams/lineare_algebra_1_anfaenger.json'), 'utf8'));
     const ex = exam.exercises[1];
-    return examExerciseHtml(ex.title, ex.description) + examStepsHtml(ex.solutionSteps, lang);
+    return examDescriptionHtml(ex.description) + ex.solutionSteps.map((s: string) => examStepBodyHtml(parseSolutionStep(s, lang === 'en').body)).join('');
   })(),
 });
 

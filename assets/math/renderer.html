@@ -280,31 +280,38 @@ mjx-container::-webkit-scrollbar-thumb, .math-block::-webkit-scrollbar-thumb {
   border-radius: 3px;
 }
 
-/* ---------- Klausuraufgaben (ExamDetailView.swift) ---------- */
+/* ---------- Klausuraufgaben (ExamDetailView.swift: ExamHTML) ---------- */
 
-.exercise { font-size: calc(16px * var(--font-scale)); line-height: 1.5; }
-.ex-title { font-size: 1.05em; font-weight: 600; margin-bottom: 8px; }
-.exam-step {
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--card-background);
-  border: 1px solid color-mix(in srgb, var(--success-color) 30%, transparent);
-  font-size: calc(15px * var(--font-scale));
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.exam-step + .exam-step { margin-top: 12px; }
-.exam-step-head {
+.x-exam { font-size: calc(17px * var(--font-scale)); line-height: 1.5; overflow-wrap: anywhere; padding: 2px 0; }
+.x-intro { margin: 0 0 6px 0; }
+.x-sub { display: flex; align-items: flex-start; gap: 14px; margin: 12px 0 0 0; }
+.x-badge {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  margin-top: 1px;
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--muted-text-color);
+  font-size: 13px;
+  font-weight: 600;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
-  color: var(--success-color);
-  font-weight: 700;
-  font-size: calc(15px * var(--font-scale));
+  justify-content: center;
 }
-.exam-step-dot { width: 6px; height: 6px; border-radius: 3px; background: var(--success-color); }
-.exam-step mjx-container[display='true'] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+.x-text { flex: 1; min-width: 0; }
+.x-expl { margin: 0 0 10px 0; font-size: calc(16px * var(--font-scale)); color: var(--muted-text-color); }
+.x-expl.last { margin: 0; }
+.x-box {
+  background: var(--surface-strong);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 4px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.x-box mjx-container[display='true'] { margin: 8px 0 !important; text-align: left !important; }
+.x-exam mjx-container[display='true'] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
 
 /* ---------- Übungen (ContentView.swift: ExerciseCard, ExerciseDetailView.swift) ---------- */
 

@@ -9,6 +9,7 @@
  * Die Vorlagen erzeugen nur den Inhalt; Stile und das Setzen der Formeln übernimmt der Renderer.
  */
 import type { Lang, LessonCheck, LessonStep } from '@/content/types';
+import { descriptionRows, splitTrailingFormula } from '@/domain/exam';
 import { bulletTerm, textBlocks } from '@/domain/lesson';
 
 export function escapeHtml(text: string): string {
@@ -133,21 +134,29 @@ export function summaryHtml(html: string): string {
 
 const lineBreaks = (text: string) => text.replaceAll('\n', '<br>');
 
-/** Titel und Aufgabentext einer Klausuraufgabe (ExamDetailView.optimizedExerciseCard). */
-export function examExerciseHtml(title: string, description: string): string {
-  return `<div class="content-container exercise"><div class="ex-title">${lineBreaks(title)}</div><div>${lineBreaks(description)}</div></div>`;
-}
-
-/** Aufgedeckte Lösungsschritte (ExamDetailView.optimizedSolutionStep). */
-export function examStepsHtml(steps: readonly string[], lang: Lang): string {
-  const label = lang === 'en' ? 'Step' : 'Schritt';
-  return steps
-    .map(
-      (step, i) =>
-        `<div class="exam-step"><div class="exam-step-head"><span>${label} ${i + 1}</span><span class="exam-step-dot"></span></div>` +
-        `<div class="content-container">${lineBreaks(step)}</div></div>`,
+/**
+ * Aufgabentext einer Klausuraufgabe (ExamHTML.description): Einleitung als Absatz,
+ * „a) …“ als Zeilen mit Buchstaben-Abzeichen.
+ */
+export function examDescriptionHtml(description: string): string {
+  const rows = descriptionRows(description)
+    .map((row) =>
+      row.kind === 'sub'
+        ? `<div class="x-sub"><span class="x-badge">${row.letter}</span><div class="x-text">${row.text}</div></div>`
+        : `<p class="x-intro">${row.text}</p>`,
     )
     .join('');
+  return `<div class="x-exam">${rows}</div>`;
+}
+
+/** Inhalt eines aufgeklappten Lösungsschritts (ExamHTML.step): Erklärung, Schlussformel im Kasten. */
+export function examStepBodyHtml(body: string): string {
+  const split = splitTrailingFormula(body);
+  if (split) {
+    const explanation = split.explanation ? `<p class="x-expl">${lineBreaks(split.explanation)}</p>` : '';
+    return `<div class="x-exam">${explanation}<div class="x-box">$$${split.formula}$$</div></div>`;
+  }
+  return `<div class="x-exam"><p class="x-expl last">${lineBreaks(body)}</p></div>`;
 }
 
 /** Aufgabentext/Lösungsschritt (ExerciseDetailView: addHtmlLineBreaks). */

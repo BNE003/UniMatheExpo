@@ -4,14 +4,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ContentManifest, Exam } from '../src/content/types';
-import { formatTime, gradingScale } from '../src/domain/exam';
+import { descriptionRows, formatTime, gradingScale, parseSolutionStep, splitTrailingFormula } from '../src/domain/exam';
+import { availableFilters, examCategory, examCourse, filterIncludes, initialSelection, parseFilter } from '../src/domain/examCatalog';
 
 test('Notenschlüssel wie iOS (100 Punkte)', () => {
   const scale = gradingScale(100);
   assert.equal(scale.length, 11);
-  assert.deepEqual(scale[0], { grade: '1,0', pointRange: '95 - 100', percentageRange: '95 - 100%', isPassing: true });
-  assert.equal(scale.find((g) => g.grade === '4,0')?.pointRange, '50 - 54');
-  assert.deepEqual(scale[10], { grade: '5,0', pointRange: '0 - 49', percentageRange: '0 - 49%', isPassing: false });
+  assert.deepEqual(scale[0], { grade: '1,0', pointRange: '95 – 100', percentageRange: '95 – 100 %', isPassing: true });
+  assert.equal(scale.find((g) => g.grade === '4,0')?.pointRange, '50 – 54');
+  assert.deepEqual(scale[10], { grade: '5,0', pointRange: '0 – 49', percentageRange: '0 – 49 %', isPassing: false });
 });
 
 test('Zeitformat', () => {
@@ -20,9 +21,9 @@ test('Zeitformat', () => {
   assert.equal(formatTime(-3), '00:00');
 });
 
-test('Alle 18 Klausuren sind in DE und EN vorhanden und haben Lösungen', () => {
+test('Alle 20 Klausuren sind in DE und EN vorhanden und haben Lösungen', () => {
   const manifest: ContentManifest = JSON.parse(readFileSync(join(__dirname, '../assets/content/manifest.json'), 'utf8'));
-  assert.equal(manifest.exams.length, 18);
+  assert.equal(manifest.exams.length, 20);
   for (const entry of manifest.exams) {
     for (const lang of ['de', 'en']) {
       const exam: Exam = JSON.parse(readFileSync(join(__dirname, `../assets/content/${lang}/exams/${entry.key}.json`), 'utf8'));
@@ -30,4 +31,49 @@ test('Alle 18 Klausuren sind in DE und EN vorhanden und haben Lösungen', () => 
       for (const ex of exam.exercises) assert.ok(ex.solutionSteps.length > 0, `${entry.key} #${ex.id}`);
     }
   }
+});
+
+test('Lösungsschritt: Schritt- und Teilnummer werden zur Überschrift', () => {
+  assert.deepEqual(parseSolutionStep('Schritt 1: Teil a): Ausmultiplizieren\nText $x$', false), {
+    kicker: 'TEIL A',
+    title: 'Ausmultiplizieren',
+    body: 'Text $x$',
+  });
+  assert.deepEqual(parseSolutionStep('Step 3: Conclusion', true), { kicker: 'STEP 3', title: 'Conclusion', body: '' });
+});
+
+test('Aufgabentext und Schlussformel', () => {
+  assert.deepEqual(descriptionRows('Gegeben:\n a) erstens\nb) zweitens'), [
+    { kind: 'intro', text: 'Gegeben:' },
+    { kind: 'sub', letter: 'a', text: 'erstens' },
+    { kind: 'sub', letter: 'b', text: 'zweitens' },
+  ]);
+  assert.deepEqual(splitTrailingFormula('Also gilt: $x = 2$.'), { explanation: 'Also gilt:', formula: 'x = 2' });
+  assert.equal(splitTrailingFormula('Es gilt $x$ und $y$.'), null);
+});
+
+test('Klausurfilter Mathe 1 / Mathe 2 / Themenbereiche', () => {
+  assert.equal(examCourse('lineare_algebra_experte'), 'mathe1');
+  assert.equal(examCourse('differentialgleichungen_experte'), 'mathe2');
+  assert.equal(examCourse('statistik_anfaenger'), null);
+  assert.equal(examCategory('mathematik_2_klausur_3'), 'analysis');
+  assert.equal(examCategory('mathematik_1_klausur_3'), 'algebra');
+  const manifest: ContentManifest = JSON.parse(readFileSync(join(__dirname, '../assets/content/manifest.json'), 'utf8'));
+  const keys = manifest.exams.map((e) => e.key);
+  assert.deepEqual(availableFilters(keys), [
+    'all',
+    'course.mathe1',
+    'course.mathe2',
+    'category.algebra',
+    'category.analysis',
+    'category.statistics',
+    'category.numerics',
+  ]);
+  assert.ok(filterIncludes('course.mathe2', 'analysis_2_experte'));
+  assert.equal(parseFilter('course.mathe9'), 'all');
+  // Neue Prüfungsklausuren stehen vorn
+  assert.deepEqual(keys.slice(0, 2), ['mathematik_1_klausur_3', 'mathematik_2_klausur_3']);
+  assert.deepEqual(initialSelection(keys, 'mathematik_2'), { filter: 'course.mathe2', index: 0 });
+  assert.deepEqual(initialSelection(keys, 'statistics'), { filter: 'category.statistics', index: 0 });
+  assert.equal(initialSelection(keys, ''), null);
 });
