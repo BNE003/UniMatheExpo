@@ -11,7 +11,6 @@ import Svg, { Circle, Rect } from 'react-native-svg';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Icon, StatusBarScrim } from '@/components/ui';
 import { appName, copyrightOwner, links } from '@/config/links';
-import { useRestartOnboarding } from '@/features/onboarding/control';
 import { icons, type IconName } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { Lang } from '@/content/types';
@@ -125,7 +124,6 @@ export default function SettingsScreen() {
   const setLang = useSetLang();
   const t = useT();
   const insets = useSafeAreaInsets();
-  const restartOnboarding = useRestartOnboarding();
   const tabBarInset = useTabBarInset();
   const [legalOpen, setLegalOpen] = useState(false);
 
@@ -171,13 +169,6 @@ export default function SettingsScreen() {
           <ActionRow icon={icons.star} color="#FFCC00" title={t('settings.rate')} onPress={rateApp} />
           <ActionRow icon={icons.legal} color="#AF52DE" title={t('settings.legal')} onPress={() => setLegalOpen(true)} />
         </Section>
-
-        {/* Nur in der Entwicklung (Expo Go / Dev-Build) sichtbar, nicht in der veröffentlichten App */}
-        {__DEV__ && (
-          <Section>
-            <ActionRow icon={icons.restart} color="#8E8E93" title={t('settings.restartOnboarding')} onPress={restartOnboarding} />
-          </Section>
-        )}
 
         <View style={styles.footer}>
           <Text accessibilityRole="header" style={[appFont(22, 'bold'), { color: colors.accent }]}>

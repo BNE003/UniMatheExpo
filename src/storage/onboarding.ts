@@ -71,9 +71,3 @@ export function loadDiagnosis(): string[] {
   }
 }
 export const saveDiagnosis = (ids: string[]) => write(KEYS.diagnosis, JSON.stringify(ids));
-
-/** Nur zum Testen: Onboarding beim nächsten Anzeigen wieder ab Schritt 1 zeigen. */
-export function resetOnboarding() {
-  write(KEYS.flowState, 'notStarted');
-  write(KEYS.currentScreen, null);
-}

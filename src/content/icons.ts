@@ -106,7 +106,6 @@ export const icons = {
   feedback: { ios: 'bubble.left.and.bubble.right.fill', android: 'forum' },
   legal: { ios: 'doc.text.fill', android: 'description' },
   closeCircle: { ios: 'xmark.circle.fill', android: 'cancel' },
-  restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
   // Lernvideos
   video: { ios: 'play.rectangle', android: 'smart_display' },
   videoPlaceholder: { ios: 'function', android: 'functions' },

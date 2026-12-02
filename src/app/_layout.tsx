@@ -2,16 +2,15 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { OnboardingRestartContext } from '@/features/onboarding/control';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
 import { maybeAskForReviewOnLaunch } from '@/features/settings/actions';
 import { LanguageProvider } from '@/i18n';
 import { preloadMathRenderer } from '@/math/MathView';
-import { isOnboardingComplete, resetOnboarding } from '@/storage/onboarding';
+import { isOnboardingComplete } from '@/storage/onboarding';
 import { useAppFonts } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { fontFamilies } from '@/theme/tokens';
@@ -37,14 +36,10 @@ function RootStack() {
   }, []);
   // Onboarding nur beim ersten Öffnen (bis es abgeschlossen ist), danach direkt die App.
   const [onboardingDone, setOnboardingDone] = useState(isOnboardingComplete);
-  const restartOnboarding = useCallback(() => {
-    resetOnboarding();
-    setOnboardingDone(false);
-  }, []);
   if (!fontsReady) return null;
   if (!onboardingDone) return <OnboardingFlow onDone={() => setOnboardingDone(true)} />;
   return (
-    <OnboardingRestartContext.Provider value={restartOnboarding}>
+    <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -70,7 +65,7 @@ function RootStack() {
         {/* Lernvideo im Vollbild quer (dreht selbst, siehe src/app/video.tsx) */}
         <Stack.Screen name="video" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
       </Stack>
-    </OnboardingRestartContext.Provider>
+    </>
   );
 }
 
