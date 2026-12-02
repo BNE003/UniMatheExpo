@@ -36,9 +36,12 @@ export function VideoWatermark() {
   // Ecke wechseln: ausblenden → neue Ecke → wieder einblenden
   useEffect(() => {
     const id = setTimeout(() => {
+      // Die neue Ecke hier auf dem JS-Thread auslosen: Der Callback unten läuft als Worklet auf dem
+      // UI-Thread und darf nur fertige Werte an React zurückgeben, keine JS-Funktionen aufrufen.
+      const next = nextCorner(corner);
       opacity.set(
         withTiming(0, { duration: FADE_MS }, (finished) => {
-          if (finished) scheduleOnRN(setCorner, nextCorner(corner));
+          if (finished) scheduleOnRN(setCorner, next);
         }),
       );
     }, randomInterval());
