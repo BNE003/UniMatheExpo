@@ -20,7 +20,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
-        "com.android.vending.BILLING"
+        "com.android.vending.BILLING",
+        "android.permission.READ_MEDIA_IMAGES"
       ]
     },
     "plugins": [

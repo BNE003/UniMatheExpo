@@ -5,14 +5,13 @@
  *
  * Schutz wie ProtectedPlayerViewController (ProtectedVideoPlayer.swift):
  * - Wasserzeichen über dem Video (VideoWatermark)
- * - Solange der Player offen ist, sperrt FLAG_SECURE Bildschirmaufnahmen, Screenshots, Spiegelung
+ * - Solange der Player sichtbar ist (Android, useVideoCaptureProtection), sperrt FLAG_SECURE Bildschirmaufnahmen, Screenshots, Spiegelung
  *   und die Vorschau in den letzten Apps: Dort erscheint nur Schwarz. Anders als iOS muss Android
  *   die Aufnahme dafür nicht erst erkennen. Den Ton sperrt plugins/withNoAudioPlaybackCapture.js.
  * - Kein Bild-im-Bild, weil dort weder Wasserzeichen noch Sperre gelten.
  */
 import { useEvent, useEventListener } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { usePreventScreenCapture } from 'expo-screen-capture';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -22,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
+import { useVideoCaptureProtection } from '@/features/lesson/useVideoCaptureProtection';
 import { VideoWatermark } from '@/features/lesson/VideoWatermark';
 import { useT } from '@/i18n';
 import { appFont } from '@/theme/tokens';
@@ -30,7 +30,7 @@ export default function VideoScreen() {
   const { url, title } = useLocalSearchParams<{ url: string; title?: string }>();
   const t = useT();
   const insets = useSafeAreaInsets();
-  usePreventScreenCapture('lesson-video');
+  useVideoCaptureProtection();
   const player = useVideoPlayer({ uri: url, metadata: title ? { title } : undefined }, (p) => {
     p.play();
   });
