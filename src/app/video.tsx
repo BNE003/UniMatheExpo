@@ -2,9 +2,17 @@
  * Vollbild-Player für Lernvideos (LandscapePlayerController in LessonVideoView.swift):
  * dreht ins Querformat, spielt sofort ab, schließt sich am Ende selbst und kehrt danach ins
  * Hochformat zurück. Die Zurück-Taste und das X oben links schließen jederzeit.
+ *
+ * Schutz wie ProtectedPlayerViewController (ProtectedVideoPlayer.swift):
+ * - Wasserzeichen über dem Video (VideoWatermark)
+ * - Solange der Player offen ist, sperrt FLAG_SECURE Bildschirmaufnahmen, Screenshots, Spiegelung
+ *   und die Vorschau in den letzten Apps: Dort erscheint nur Schwarz. Anders als iOS muss Android
+ *   die Aufnahme dafür nicht erst erkennen. Den Ton sperrt plugins/withNoAudioPlaybackCapture.js.
+ * - Kein Bild-im-Bild, weil dort weder Wasserzeichen noch Sperre gelten.
  */
 import { useEvent, useEventListener } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -14,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
+import { VideoWatermark } from '@/features/lesson/VideoWatermark';
 import { useT } from '@/i18n';
 import { appFont } from '@/theme/tokens';
 
@@ -21,6 +30,7 @@ export default function VideoScreen() {
   const { url, title } = useLocalSearchParams<{ url: string; title?: string }>();
   const t = useT();
   const insets = useSafeAreaInsets();
+  usePreventScreenCapture('lesson-video');
   const player = useVideoPlayer({ uri: url, metadata: title ? { title } : undefined }, (p) => {
     p.play();
   });
@@ -41,7 +51,16 @@ export default function VideoScreen() {
   return (
     <View style={styles.root}>
       <StatusBar hidden />
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: false }} />
+      <VideoView
+        player={player}
+        style={StyleSheet.absoluteFill}
+        contentFit="contain"
+        nativeControls
+        fullscreenOptions={{ enable: false }}
+        allowsPictureInPicture={false}
+        startsPictureInPictureAutomatically={false}
+      />
+      <VideoWatermark />
       {status === 'loading' && (
         <View style={styles.center} pointerEvents="none">
           <ActivityIndicator color="#FFFFFF" size="large" />

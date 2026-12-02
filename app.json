@@ -55,7 +55,8 @@
         }
       ],
       "expo-sqlite",
-      "expo-video"
+      "expo-video",
+      "./plugins/withNoAudioPlaybackCapture"
     ],
     "experiments": {
       "typedRoutes": true,
