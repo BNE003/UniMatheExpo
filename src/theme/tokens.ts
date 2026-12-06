@@ -3,7 +3,7 @@
  * Quelle: UniMathe/SettingsModel.swift (extension Color, appBackground … appAccentBlue)
  * und Views/AppTypography.swift (Inter / InterDisplay).
  */
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 /** Swift-Farbe UIColor(red:green:blue:alpha:) mit Komponenten 0…1 → CSS-Farbe. */
 function rgb(r: number, g: number, b: number, a = 1): string {
@@ -145,3 +145,10 @@ export function displayFont(size: number): TextStyle {
 }
 
 export const radius = { sm: 8, md: 12, lg: 14, xl: 16, xxl: 20 } as const;
+
+/** Kursive Serifenschrift für mathematische Zeichen (iOS: Times New Roman italic). */
+export const serifItalic = (size: number): TextStyle => ({
+  fontFamily: Platform.select({ ios: 'Times New Roman', default: 'serif' }),
+  fontStyle: 'italic',
+  fontSize: size,
+});

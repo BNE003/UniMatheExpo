@@ -8,11 +8,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/ui';
 import { manifest } from '@/content/load';
 import { topicIcon } from '@/content/icons';
+import { createPlanFromOnboarding } from '@/storage/learningPlan';
 import { saveExamKey } from '@/storage/onboarding';
 import { withAlpha } from '@/theme/tokens';
 
 import { ContinueButton, GlowCircle, OnboardingPage, PageTitle, cardStyle, icon, ob, obFont, useLayout, type ScreenProps } from '../kit';
-import { examOptions } from '../subjects';
+import { examOptions, subjectKey } from '../subjects';
 
 /** Android-Symbole für die SF-Namen der Prüfungsfächer, die nicht in den Inhaltsdaten vorkommen. */
 const EXAM_ICONS: Record<string, string> = {
@@ -37,7 +38,10 @@ export function ExamSelectScreen({ lang, step, total, next }: ScreenProps) {
           title={lang === 'en' ? 'Continue' : 'Weiter'}
           disabled={!selected}
           onPress={() => {
-            if (selected) saveExamKey(selected);
+            if (selected) {
+              saveExamKey(selected);
+              createPlanFromOnboarding(subjectKey(selected));
+            }
             next();
           }}
         />

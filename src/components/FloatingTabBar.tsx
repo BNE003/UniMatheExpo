@@ -32,6 +32,7 @@ const BAR_COLORS = {
 const TAB_ICONS: Record<string, IconName> = {
   index: { ios: 'house.fill', android: 'home' },
   exams: { ios: 'doc.text.fill', android: 'description' },
+  cards: { ios: 'rectangle.stack.fill', android: 'style' },
   tools: { ios: 'square.grid.3x3.fill', android: 'grid_on' },
   settings: { ios: 'gearshape.fill', android: 'settings' },
 };
@@ -113,7 +114,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               style={styles.item}>
               <Icon name={TAB_ICONS[route.name] ?? TAB_ICONS.index} size={22} color={color} />
-              <Text numberOfLines={1} style={[appFont(11, focused ? 'semibold' : 'medium'), { color }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[appFont(11, focused ? 'semibold' : 'medium'), styles.label, { color }]}>
                 {label}
               </Text>
             </Pressable>
@@ -139,5 +140,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
   },
   indicator: { position: 'absolute', left: INSET, top: INSET, bottom: INSET, borderRadius: (BAR_HEIGHT - INSET * 2) / 2 },
+  label: { paddingHorizontal: 2 },
   item: { flex: 1, height: BAR_HEIGHT - INSET * 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
 });

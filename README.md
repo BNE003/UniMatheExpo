@@ -8,15 +8,17 @@ Planung, Befunde und Meilensteine stehen in [ANDROID_PORT_PLAN.md](ANDROID_PORT_
 Meilensteine M0/M1 (Start) und Teile von M2/M3 sind umgesetzt:
 
 - Inhaltsimport aus dem SwiftUI-Projekt mit stabilen Themen-IDs (`tools/import-content.ts`, Bericht in [docs/content-import-report.md](docs/content-import-report.md))
-- Design-Tokens und Inter-Schrift wie iOS (`src/theme`)
+- Design-Tokens und Inter-Schrift wie iOS (`src/theme`); neues Design der iOS-App mit Rasterpapier-Kopf, gelben Aktionsknöpfen und blauen Karten (`src/components/home.tsx`, `src/theme/homeStyle.ts`)
 - Offline-Formelrenderer mit MathJax 3.2.2 (`assets/math/renderer.html`, siehe [ADR 0001](docs/adr/0001-math-rendering.md))
 - Alle 121 erklärenden Grafiken der iOS-App als Animationen (`src/visuals`, Bildunterschriften DE/EN)
 - Onboarding beim ersten Öffnen wie in iOS (`src/features/onboarding`); statt Gratis-Test und Kaufseite ein Schritt „100 % kostenlos, keine Werbung“
 - Screens: Kursliste → Themenraster → Themenseite → Lektion (Schritt für Schritt, Kapitelübersicht) und Zusammenfassung
-- Probeklausuren (18, DE/EN): Einführung mit Notenschlüssel, Timer, schrittweise Lösungen, ohne Kauf (`src/app/exam`, `src/domain/exam.ts`)
+- Probeklausuren (24, DE/EN): Einführung mit Notenschlüssel, Timer, schrittweise Lösungen, ohne Kauf (`src/app/exam`, `src/domain/exam.ts`)
+- Karteikarten: 739 Karten in 48 Themen-Stapeln (DE/EN), eigener Stapel mit täglicher Abfrage nach Anki-SM-2 wie in iOS (Lernschritte, Unschärfe, Lerntag ab 4 Uhr, Tageslimits, Rückgängig) und freie Runden je Thema (`src/app/flashcards`, `src/domain/flashcards.ts`, `src/storage/flashcards.ts`).
+- Lernplan wie in iOS: Vorlagen Mathe 1 / Mathe 2 oder eigene Themenauswahl, Fortschritt und nächstes Thema auf der Startseite; ein Thema gilt nach dem letzten Lektionsschritt als erledigt, Plan auch aus dem Onboarding-Fach (`src/app/plan.tsx`, `src/domain/learningPlan.ts`, `src/storage/learningPlan.ts`)
 - Matrixrechner: Gauß/Gauß-Jordan mit Schritten und LGS-Lösung, Multiplikation, Determinante, unbegrenzt nutzbar (`src/app/(tabs)/tools.tsx`, `src/domain/matrix.ts`)
 - Übungen: alle 1.360 Aufgaben pro Sprache nach Schwierigkeit, mit schrittweisen Lösungen (`src/app/exercises`, `src/app/exercise`)
-- Noch offen: automatische Antwortprüfung (M4), Lernfortschritt (M5). Die Einstellungen enthalten vorerst nur Sprache und Darstellung.
+- Noch offen: automatische Antwortprüfung (M4), Lernfortschritt (M5). Die Einstellungen enthalten Sprache, Darstellung, Support, Feedback, Bewerten und Rechtliches (ohne Pro-Version).
 
 ## Einrichtung
 

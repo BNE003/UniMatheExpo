@@ -16,12 +16,21 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 
 import { ExamCircleButton, ExamGlyphBadge, serifItalic } from '@/components/exam';
 import { useTabBarInset } from '@/components/FloatingTabBar';
-import { Icon, PressableScale, StatusBarScrim } from '@/components/ui';
+import {
+  BlueGridCard,
+  ChevronCircle,
+  HomeActionButton,
+  HomeCard,
+  HomeColumn,
+  HomeHeader,
+  HomePageBackground,
+  StatusBarFade,
+} from '@/components/home';
+import { Icon, PressableScale } from '@/components/ui';
 import { icons } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { ExamEntry } from '@/content/types';
@@ -44,9 +53,9 @@ import {
   markInitialExamSelectionApplied,
   saveExamFilter,
 } from '@/storage/exams';
-import { examPalettes, useExamColors } from '@/theme/examStyle';
-import { useTheme } from '@/theme/ThemeProvider';
-import { appFont, displayFont, withAlpha } from '@/theme/tokens';
+import { useExamColors } from '@/theme/examStyle';
+import { useHomeColors } from '@/theme/homeStyle';
+import { appFont, displayFont } from '@/theme/tokens';
 
 const KEYS = manifest.exams.map((e) => e.key);
 
@@ -69,7 +78,6 @@ export default function ExamsScreen() {
   const c = useExamColors();
   const lang = useLang();
   const t = useT();
-  const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
   const { width } = useWindowDimensions();
   const wide = width >= 700;
@@ -115,26 +123,19 @@ export default function ExamsScreen() {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: c.background }]}>
-      {/* Großer, dezenter Kreis oben rechts */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orb,
-          { width: width * 1.1, height: width * 1.1, borderRadius: width * 0.55, left: width * 0.45, top: -width * 0.55, backgroundColor: c.backgroundOrb },
-        ]}
-      />
+    <View style={styles.flex}>
+      <HomePageBackground />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 20, paddingBottom: tabBarInset + 40 }]}
+        contentContainerStyle={{ paddingBottom: tabBarInset + 40 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-        <View style={styles.column}>
+        <HomeHeader bottom={24}>
           {/* Kopf */}
           <View style={styles.headerRow}>
-            <Text style={[appFont(13, 'semibold'), styles.kicker, { color: c.secondary }]}>{t('exams.mode')}</Text>
+            <Text style={[appFont(15, 'semibold'), { color: c.secondary }]}>{t('exams.mode')}</Text>
             <ExamCircleButton icon={searching ? icons.close : icons.search} label={t('exams.searchToggle')} onPress={toggleSearch} />
           </View>
-          <Text style={[displayFont(wide ? 48 : 40), styles.title, { color: c.ink }]} accessibilityRole="header">
+          <Text style={[displayFont(wide ? 52 : 44), styles.title, { color: c.ink }]} accessibilityRole="header">
             {t('exams.title')}
           </Text>
           {searching && (
@@ -180,7 +181,9 @@ export default function ExamsScreen() {
               );
             })}
           </ScrollView>
+        </HomeHeader>
 
+        <HomeColumn style={styles.body}>
           {featured ? (
             <>
               <FeaturedCard
@@ -192,7 +195,7 @@ export default function ExamsScreen() {
               {more.length > 0 && (
                 <View style={styles.moreSection}>
                   <View style={styles.moreHead}>
-                    <Text style={[appFont(20, 'bold'), { color: c.ink }]} accessibilityRole="header">
+                    <Text style={[appFont(24, 'bold'), { color: c.ink }]} accessibilityRole="header">
                       {t('exams.more')}
                     </Text>
                     {total > 4 && (
@@ -215,20 +218,18 @@ export default function ExamsScreen() {
               <Text style={[appFont(16, 'semibold'), { color: c.secondary }]}>{t('exams.empty')}</Text>
             </View>
           )}
-        </View>
+        </HomeColumn>
       </ScrollView>
-      <StatusBarScrim color={c.background} />
+      <StatusBarFade />
     </View>
   );
 }
 
-/** Große dunkle Karte der gewählten Klausur; seitliches Wischen blättert. */
+/** Große blaue Karte der gewählten Klausur; seitliches Wischen blättert. */
 function FeaturedCard({ exam, position, total, onStep }: { exam: ExamEntry; position: number; total: number; onStep: (step: 1 | -1) => void }) {
-  const { scheme } = useTheme();
+  const c = useHomeColors();
   const lang = useLang();
   const t = useT();
-  const c = examPalettes[scheme];
-  const dark = examPalettes.dark;
   const category = examCategory(exam.key);
 
   // PanResponder: nur deutlich waagrechte Bewegungen übernehmen, senkrechtes Scrollen bleibt bei der Liste.
@@ -245,53 +246,41 @@ function FeaturedCard({ exam, position, total, onStep }: { exam: ExamEntry; posi
   );
 
   return (
-    <View
-      {...pan.panHandlers}
-      accessibilityHint={total > 1 ? t('exams.swipeHint') : undefined}
-      style={[
-        styles.featured,
-        {
-          backgroundColor: c.featured,
-          borderColor: scheme === 'dark' ? 'rgba(255,255,255,0.1)' : 'transparent',
-          boxShadow: `0 10px 18px rgba(0, 0, 0, ${scheme === 'dark' ? 0.35 : 0.18})`,
-        },
-      ]}>
-      <FeaturedArt background={c.featured} accent={dark.accent} />
-      <Animated.View key={exam.key} entering={FadeIn.duration(250)}>
-        <View style={styles.featuredTop}>
-          <ExamGlyphBadge glyph={CATEGORY_GLYPH[category]} size={48} accent={dark.accent} />
-          <Text style={[appFont(13, 'semibold'), styles.counter]}>
-            {String(position + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+    <View {...pan.panHandlers} accessibilityHint={total > 1 ? t('exams.swipeHint') : undefined}>
+      <BlueGridCard style={styles.featured}>
+        <FeaturedArt accent={c.accent} />
+        <Animated.View key={exam.key} entering={FadeIn.duration(250)}>
+          <View style={styles.featuredTop}>
+            <ExamGlyphBadge glyph={CATEGORY_GLYPH[category]} size={48} inverted />
+            <Text style={[appFont(13, 'semibold'), styles.counter]}>
+              {String(position + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+            </Text>
+          </View>
+          <Text style={[serifItalic(17), styles.formula]} numberOfLines={1}>
+            {CATEGORY_FORMULA[category]}
           </Text>
-        </View>
-        <Text style={[serifItalic(17), styles.formula]} numberOfLines={1}>
-          {CATEGORY_FORMULA[category]}
-        </Text>
-        <Text style={[appFont(28, 'bold'), styles.featuredTitle]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-          {exam.title[lang]}
-        </Text>
-        <Text style={[appFont(15), styles.featuredSubtitle]} numberOfLines={2}>
-          {exam.subtitle[lang]}
-        </Text>
-        <View style={styles.stats}>
-          <FeaturedStat value={exam.durationMinutes} label={t('exams.minutes')} />
-          <View style={styles.statDivider} />
-          <FeaturedStat value={exam.questions} label={t('exam.questions')} />
-        </View>
-        <PressableScale
-          accessibilityRole="button"
-          onPress={() => openExam(exam)}
-          style={[styles.startButton, { backgroundColor: dark.accent, boxShadow: `0 6px 14px ${withAlpha(dark.accent, 0.45)}` }]}>
-          <Text style={[appFont(17, 'semibold'), styles.white]}>{t('exams.start')}</Text>
-          <Icon name={icons.forward} size={16} color="#FFFFFF" />
-        </PressableScale>
-      </Animated.View>
+          <Text style={[appFont(28, 'bold'), styles.featuredTitle]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            {exam.title[lang]}
+          </Text>
+          <Text style={[appFont(15), styles.featuredSubtitle]} numberOfLines={2}>
+            {exam.subtitle[lang]}
+          </Text>
+          <View style={styles.stats}>
+            <FeaturedStat value={exam.durationMinutes} label={t('exams.minutes')} />
+            <View style={styles.statDivider} />
+            <FeaturedStat value={exam.questions} label={t('exam.questions')} />
+          </View>
+          <View style={styles.startButton}>
+            <HomeActionButton title={t('exams.start')} onPress={() => openExam(exam)} />
+          </View>
+        </Animated.View>
+      </BlueGridCard>
     </View>
   );
 }
 
-/** Rasterpapier mit Kurve oben rechts, zur Mitte hin ausgeblendet. */
-function FeaturedArt({ background, accent }: { background: string; accent: string }) {
+/** Kurve oben rechts, zur Mitte hin ausgeblendet. */
+function FeaturedArt({ accent }: { accent: string }) {
   const w = 230;
   const h = 170;
   const p = (x: number, y: number) => `${(x * w).toFixed(1)},${(y * h).toFixed(1)}`;
@@ -312,14 +301,8 @@ function FeaturedArt({ background, accent }: { background: string; accent: strin
           </Mask>
         </Defs>
         <G mask="url(#featuredMask)">
-          {Array.from({ length: Math.floor(w / 24) + 1 }, (_, i) => (
-            <Path key={`v${i}`} d={`M ${i * 24} 0 V ${h}`} stroke="rgba(255,255,255,0.07)" strokeWidth={1} />
-          ))}
-          {Array.from({ length: Math.floor(h / 24) + 1 }, (_, i) => (
-            <Path key={`h${i}`} d={`M 0 ${i * 24} H ${w}`} stroke="rgba(255,255,255,0.07)" strokeWidth={1} />
-          ))}
-          <Path d={curve} fill="none" stroke={accent} strokeWidth={2} strokeLinecap="round" />
-          <Circle cx={0.34 * w} cy={0.4 * h} r={5} fill={background} stroke={accent} strokeWidth={2} />
+          <Path d={curve} fill="none" stroke="rgba(255, 255, 255, 0.55)" strokeWidth={2} strokeLinecap="round" />
+          <Circle cx={0.34 * w} cy={0.4 * h} r={5} fill={accent} stroke="rgba(255, 255, 255, 0.85)" strokeWidth={2} />
         </G>
       </Svg>
     </View>
@@ -340,21 +323,20 @@ function ExamRow({ exam }: { exam: ExamEntry }) {
   const lang = useLang();
   const t = useT();
   return (
-    <PressableScale
-      accessibilityRole="button"
-      onPress={() => openExam(exam)}
-      style={[styles.row, { backgroundColor: c.card, borderColor: c.border, boxShadow: `0 4px 10px ${c.shadow}` }]}>
-      <ExamGlyphBadge glyph={CATEGORY_GLYPH[examCategory(exam.key)]} size={52} />
-      <View style={styles.rowText}>
-        <Text style={[appFont(17, 'bold'), { color: c.ink }]} numberOfLines={1}>
-          {exam.title[lang]}
-        </Text>
-        <Text style={[appFont(14), { color: c.secondary }]} numberOfLines={1}>
-          {exam.subtitle[lang]}
-        </Text>
-        <Text style={[appFont(12), { color: c.tertiary }]}>{t('exams.rowMeta', { min: exam.durationMinutes, n: exam.questions })}</Text>
-      </View>
-      <Icon name={icons.chevronRight} size={15} color={c.secondary} />
+    <PressableScale accessibilityRole="button" onPress={() => openExam(exam)}>
+      <HomeCard radius={22} style={styles.row}>
+        <ExamGlyphBadge glyph={CATEGORY_GLYPH[examCategory(exam.key)]} size={52} />
+        <View style={styles.rowText}>
+          <Text style={[appFont(17, 'bold'), { color: c.ink }]} numberOfLines={1}>
+            {exam.title[lang]}
+          </Text>
+          <Text style={[appFont(14), { color: c.secondary }]} numberOfLines={1}>
+            {exam.subtitle[lang]}
+          </Text>
+          <Text style={[appFont(12), { color: c.tertiary }]}>{t('exams.rowMeta', { min: exam.durationMinutes, n: exam.questions })}</Text>
+        </View>
+        <ChevronCircle />
+      </HomeCard>
     </PressableScale>
   );
 }
@@ -362,11 +344,8 @@ function ExamRow({ exam }: { exam: ExamEntry }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   white: { color: '#FFFFFF' },
-  orb: { position: 'absolute' },
-  content: { paddingHorizontal: 24 },
-  column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
+  body: { paddingTop: 26, paddingHorizontal: 20 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { letterSpacing: 1.6 },
   title: { marginTop: 4 },
   search: {
     flexDirection: 'row',
@@ -380,32 +359,33 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, paddingVertical: 0 },
   // Chips reichen bis an den Bildschirmrand
-  chipScroller: { marginHorizontal: -24, marginTop: 22, overflow: 'visible' },
-  chips: { paddingHorizontal: 24, paddingVertical: 2, gap: 10 },
+  chipScroller: { marginHorizontal: -20, marginTop: 20, overflow: 'visible' },
+  chips: { paddingHorizontal: 20, paddingVertical: 2, gap: 10 },
   chip: { height: 38, paddingHorizontal: 18, borderRadius: 19, borderWidth: 1, justifyContent: 'center' },
-  featured: { marginTop: 18, padding: 20, borderRadius: 26, borderWidth: 1, overflow: 'hidden' },
+  featured: { padding: 20 },
   art: { position: 'absolute', top: 0, right: 0 },
   featuredTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  counter: { color: 'rgba(255,255,255,0.6)', letterSpacing: 1.2, marginTop: 14, fontVariant: ['tabular-nums'] },
-  formula: { color: 'rgba(255,255,255,0.62)', marginTop: 26 },
+  counter: {
+    color: '#FFFFFF',
+    marginTop: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    fontVariant: ['tabular-nums'],
+  },
+  formula: { color: 'rgba(255,255,255,0.8)', marginTop: 26 },
   featuredTitle: { color: '#FFFFFF', marginTop: 4 },
-  featuredSubtitle: { color: 'rgba(255,255,255,0.7)', marginTop: 4 },
+  featuredSubtitle: { color: 'rgba(255,255,255,0.92)', marginTop: 4 },
   stats: { flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 22 },
   stat: { gap: 2 },
-  statLabel: { color: 'rgba(255,255,255,0.65)' },
-  statDivider: { width: 1, height: 40, backgroundColor: 'rgba(255,255,255,0.16)' },
-  startButton: {
-    marginTop: 26,
-    height: 54,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
+  statLabel: { color: 'rgba(255,255,255,0.8)' },
+  statDivider: { width: 1, height: 40, backgroundColor: 'rgba(255,255,255,0.3)' },
+  startButton: { marginTop: 24 },
   moreSection: { marginTop: 34, gap: 12 },
   moreHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   rowText: { flex: 1, gap: 3 },
   empty: { alignItems: 'center', gap: 10, marginTop: 40 },
 });

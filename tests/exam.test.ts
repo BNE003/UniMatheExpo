@@ -21,9 +21,9 @@ test('Zeitformat', () => {
   assert.equal(formatTime(-3), '00:00');
 });
 
-test('Alle 20 Klausuren sind in DE und EN vorhanden und haben Lösungen', () => {
+test('Alle 24 Klausuren sind in DE und EN vorhanden und haben Lösungen', () => {
   const manifest: ContentManifest = JSON.parse(readFileSync(join(__dirname, '../assets/content/manifest.json'), 'utf8'));
-  assert.equal(manifest.exams.length, 20);
+  assert.equal(manifest.exams.length, 24);
   for (const entry of manifest.exams) {
     for (const lang of ['de', 'en']) {
       const exam: Exam = JSON.parse(readFileSync(join(__dirname, `../assets/content/${lang}/exams/${entry.key}.json`), 'utf8'));
@@ -71,8 +71,8 @@ test('Klausurfilter Mathe 1 / Mathe 2 / Themenbereiche', () => {
   ]);
   assert.ok(filterIncludes('course.mathe2', 'analysis_2_experte'));
   assert.equal(parseFilter('course.mathe9'), 'all');
-  // Neue Prüfungsklausuren stehen vorn
-  assert.deepEqual(keys.slice(0, 2), ['mathematik_1_klausur_3', 'mathematik_2_klausur_3']);
+  // Neue Prüfungsklausuren stehen vorn (Zwischen- und Nachklausuren aus iOS-Commit aef2b2f)
+  assert.deepEqual(keys.slice(0, 4), ['mathematik_1_klausur_4', 'mathematik_2_klausur_4', 'mathematik_1_klausur_5', 'mathematik_2_klausur_5']);
   assert.deepEqual(initialSelection(keys, 'mathematik_2'), { filter: 'course.mathe2', index: 0 });
   assert.deepEqual(initialSelection(keys, 'statistics'), { filter: 'category.statistics', index: 0 });
   assert.equal(initialSelection(keys, ''), null);

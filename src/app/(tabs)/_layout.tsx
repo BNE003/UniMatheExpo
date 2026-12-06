@@ -5,7 +5,7 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
- * Vier Tabs wie MainTabView.swift: Start, Klausuren, Rechner, Einstellungen – mit schwebender,
+ * Fünf Tabs wie MainTabView.swift: Start, Klausuren, Karten, Rechner, Einstellungen – mit schwebender,
  * runder Tab-Leiste wie in iOS. Tabwechsel blenden kurz über (Material „fade through“).
  */
 export default function TabsLayout() {
@@ -22,6 +22,7 @@ export default function TabsLayout() {
       }}>
       <Tabs.Screen name="index" options={{ title: t('tab.home') }} />
       <Tabs.Screen name="exams" options={{ title: t('tab.exams') }} />
+      <Tabs.Screen name="cards" options={{ title: t('tab.cards') }} />
       <Tabs.Screen name="tools" options={{ title: t('tab.tools') }} />
       <Tabs.Screen name="settings" options={{ title: t('tab.settings') }} />
     </Tabs>

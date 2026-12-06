@@ -13,6 +13,7 @@ import { lessonChapters } from '@/domain/lesson';
 import { ChapterSheet, LessonFooter, ProgressHeader } from '@/features/lesson/LessonChrome';
 import { StepContent } from '@/features/lesson/StepContent';
 import { useLang, useT } from '@/i18n';
+import { setTopicCompleted } from '@/storage/learningPlan';
 import { loadLessonStep, saveLessonStep } from '@/storage/lessonProgress';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont } from '@/theme/tokens';
@@ -50,6 +51,8 @@ export default function LessonScreen() {
     if (target < 0 || target >= total || target === step) return;
     setStep(target);
     saveLessonStep(lang, topicId, target);
+    // Letzter Schritt erreicht: Thema im Lernplan abhaken (InteractiveLearningView.onChange(of: currentStep)).
+    if (target === total - 1) setTopicCompleted(topicId, true);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
   const finish = () => {

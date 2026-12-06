@@ -1,85 +1,91 @@
 /**
- * Einstellungen (SettingsView.swift): Sprache, Darstellung, Support, Feedback, Bewerten, Rechtliches.
+ * Einstellungen (SettingsView.swift): Kopf mit Rasterpapier, „App anpassen“ (Sprache, Darstellung) und
+ * „Rund um UniMathe“ (Support, Feedback, Bewerten, Rechtliches) als Karten.
  * Ohne „Pro Version“ – auf Android ist alles kostenlos.
  */
 import Constants from 'expo-constants';
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Rect } from 'react-native-svg';
 
 import { useTabBarInset } from '@/components/FloatingTabBar';
-import { Icon, StatusBarScrim } from '@/components/ui';
+import { HomeCard, HomeColumn, HomeHeader, HomePageBackground, HomeSegmented, StatusBarFade } from '@/components/home';
+import { Icon } from '@/components/ui';
 import { appName, copyrightOwner, links } from '@/config/links';
 import { icons, type IconName } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { Lang } from '@/content/types';
 import { openWebPage, rateApp } from '@/features/settings/actions';
 import { useLang, useSetLang, useT } from '@/i18n';
+import { useHomeColors } from '@/theme/homeStyle';
 import { useTheme, type AppearancePreference } from '@/theme/ThemeProvider';
-import { appFont, withAlpha } from '@/theme/tokens';
+import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 
-/** Hintergrund mit dezenten Formen in Akzentfarbe (SettingsView: Kreise und gedrehtes Rechteck). */
-function SettingsBackground() {
-  const { colors } = useTheme();
+/** Abschnitt mit Überschrift und weißer Karte (SettingsView.section). */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const c = useHomeColors();
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
-      <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice">
-        <Circle cx="30" cy="40" r="25" fill={withAlpha(colors.accent, 0.1)} />
-        <Circle cx="80" cy="200" r="35" fill={withAlpha(colors.accent, 0.05)} />
-        <Rect x="10" y="20" width="80" height="60" rx="40" fill={withAlpha(colors.accent, 0.07)} transform="rotate(30 50 50)" />
-      </Svg>
+    <View style={styles.section}>
+      <Text style={[appFont(22, 'bold'), { color: c.ink }]} accessibilityRole="header">
+        {title}
+      </Text>
+      <HomeCard radius={22} style={styles.sectionCard}>
+        {children}
+      </HomeCard>
     </View>
   );
 }
 
-function Section({ title, children }: { title?: string; children: ReactNode }) {
-  const { colors } = useTheme();
+function Divider() {
+  const c = useHomeColors();
+  return <View style={[styles.divider, { backgroundColor: c.border }]} />;
+}
+
+/** Symbol im hellblauen Kästchen und Titel (SettingsView.rowLabel). */
+function RowLabel({ icon, title }: { icon: IconName; title: string }) {
+  const c = useHomeColors();
   return (
-    <View style={[styles.section, { backgroundColor: colors.surface, shadowColor: '#000' }]}>
-      {title && <Text style={[appFont(17, 'semibold'), styles.sectionTitle, { color: colors.textSecondary }]}>{title}</Text>}
-      {children}
+    <View style={styles.rowLabel}>
+      <View style={[styles.rowIcon, { backgroundColor: c.accentSoft }]} accessibilityElementsHidden importantForAccessibility="no">
+        <Icon name={icon} size={17} color={c.accentText} />
+      </View>
+      <Text style={[appFont(16, 'semibold'), styles.flex, { color: c.ink }]}>{title}</Text>
     </View>
   );
 }
 
-/** Auswahlzeile mit Häkchen (Sprache / Darstellung). */
-function ChoiceRow({ icon, label, selected, onPress }: { icon: IconName; label: string; selected: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
+/** Zeile mit Auswahl als Segmente darunter (Sprache / Darstellung). */
+function ChoiceRow<T extends string>({
+  icon,
+  title,
+  options,
+  value,
+  onChange,
+}: {
+  icon: IconName;
+  title: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.choice,
-        { backgroundColor: selected ? withAlpha(colors.accent, 0.1) : pressed ? withAlpha(colors.text, 0.04) : 'transparent' },
-      ]}>
-      <Icon name={icon} size={20} color={selected ? colors.accent : colors.textSecondary} />
-      <Text style={[appFont(17), styles.choiceLabel, { color: colors.text }]}>{label}</Text>
-      {selected ? (
-        <Icon name={icons.selected} size={22} color={colors.accent} />
-      ) : (
-        <View style={[styles.emptyRadio, { borderColor: withAlpha(colors.textSecondary, 0.5) }]} />
-      )}
-    </Pressable>
+    <View style={styles.choiceRow}>
+      <RowLabel icon={icon} title={title} />
+      <HomeSegmented label={title} options={options} value={value} onChange={onChange} style={styles.segments} />
+    </View>
   );
 }
 
-/** Zeile mit farbigem Symbol und Pfeil (SettingsButton). */
-function ActionRow({ icon, color, title, onPress }: { icon: IconName; color: string; title: string; onPress: () => void }) {
-  const { colors } = useTheme();
+/** Zeile mit Pfeil (SettingsView.actionRow). */
+function ActionRow({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
+  const c = useHomeColors();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.action, pressed && { backgroundColor: withAlpha(colors.text, 0.04) }]}>
-      <View style={[styles.actionIcon, { backgroundColor: color }]}>
-        <Icon name={icon} size={18} color="#FFFFFF" />
-      </View>
-      <Text style={[appFont(17, 'medium'), styles.actionTitle, { color: colors.text }]}>{title}</Text>
-      <Icon name={icons.chevronRight} size={16} color={colors.textSecondary} />
+      style={({ pressed }) => [styles.actionRow, pressed && { backgroundColor: withAlpha(c.ink, 0.04) }]}>
+      <RowLabel icon={icon} title={title} />
+      <Icon name={icons.chevronRight} size={13} color={c.tertiary} />
     </Pressable>
   );
 }
@@ -119,69 +125,71 @@ function LegalSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
 }
 
 export default function SettingsScreen() {
-  const { colors, preference, setPreference } = useTheme();
+  const { preference, setPreference } = useTheme();
+  const c = useHomeColors();
   const lang = useLang();
   const setLang = useSetLang();
   const t = useT();
-  const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
+  const { width } = useWindowDimensions();
   const [legalOpen, setLegalOpen] = useState(false);
 
-  const languages: { value: Lang; label: string; icon: IconName }[] = [
-    { value: 'de', label: 'Deutsch', icon: icons.flag },
-    { value: 'en', label: 'English', icon: icons.globe },
+  const languages: { value: Lang; label: string }[] = [
+    { value: 'de', label: 'Deutsch' },
+    { value: 'en', label: 'English' },
   ];
-  const appearances: { value: AppearancePreference; label: string; icon: IconName }[] = [
-    { value: 'system', label: t('settings.system'), icon: icons.system },
-    { value: 'light', label: t('settings.light'), icon: icons.sun },
-    { value: 'dark', label: t('settings.dark'), icon: icons.moon },
+  const appearances: { value: AppearancePreference; label: string }[] = [
+    { value: 'system', label: t('settings.systemShort') },
+    { value: 'light', label: t('settings.lightShort') },
+    { value: 'dark', label: t('settings.darkShort') },
   ];
   const version = Constants.expoConfig?.version ?? '';
   const content = `${manifest.source.commit.slice(0, 7)}${manifest.source.dirty ? '+' : ''}`;
 
   return (
     <View style={styles.flex}>
-      <SettingsBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 20, paddingBottom: tabBarInset }]}>
-        <Text style={[appFont(40, 'bold'), styles.title, { color: colors.accent }]}>{t('tab.settings')}</Text>
+      <HomePageBackground />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabBarInset + 20 }}>
+        <HomeHeader>
+          <Text style={[displayFont(width >= 700 ? 52 : 42), { color: c.ink }]} accessibilityRole="header">
+            {t('tab.settings')}
+          </Text>
+        </HomeHeader>
 
-        <Section title={t('settings.language')}>
-          {languages.map((l) => (
-            <ChoiceRow key={l.value} icon={l.icon} label={l.label} selected={lang === l.value} onPress={() => setLang(l.value)} />
-          ))}
-        </Section>
-
-        <Section title={t('settings.appearance')}>
-          {appearances.map((a) => (
+        <HomeColumn style={styles.body}>
+          <Section title={t('settings.preferences')}>
+            <ChoiceRow icon={icons.globe} title={t('settings.language')} options={languages} value={lang} onChange={setLang} />
+            <Divider />
             <ChoiceRow
-              key={a.value}
-              icon={a.icon}
-              label={a.label}
-              selected={preference === a.value}
-              onPress={() => setPreference(a.value)}
+              icon={icons.moon}
+              title={t('settings.appearance')}
+              options={appearances}
+              value={preference}
+              onChange={setPreference}
             />
-          ))}
-        </Section>
+          </Section>
 
-        <Section>
-          <ActionRow icon={icons.mail} color="#007AFF" title={t('settings.support')} onPress={() => openWebPage(links.support)} />
-          <ActionRow icon={icons.feedback} color="#34C759" title={t('settings.feedback')} onPress={() => openWebPage(links.feedback)} />
-          <ActionRow icon={icons.star} color="#FFCC00" title={t('settings.rate')} onPress={rateApp} />
-          <ActionRow icon={icons.legal} color="#AF52DE" title={t('settings.legal')} onPress={() => setLegalOpen(true)} />
-        </Section>
+          <Section title={t('settings.about')}>
+            <ActionRow icon={icons.question} title={t('settings.support')} onPress={() => openWebPage(links.support)} />
+            <Divider />
+            <ActionRow icon={icons.feedback} title={t('settings.feedback')} onPress={() => openWebPage(links.feedback)} />
+            <Divider />
+            <ActionRow icon={icons.star} title={t('settings.rate')} onPress={rateApp} />
+            <Divider />
+            <ActionRow icon={icons.legal} title={t('settings.legal')} onPress={() => setLegalOpen(true)} />
+          </Section>
 
-        <View style={styles.footer}>
-          <Text accessibilityRole="header" style={[appFont(22, 'bold'), { color: colors.accent }]}>
-            {appName}
-          </Text>
-          <Text style={[appFont(12), { color: colors.textSecondary }]}>
-            {t('settings.copyright', { year: String(new Date().getFullYear()), owner: copyrightOwner })}
-          </Text>
-          <Text style={[appFont(13), { color: colors.textSecondary }]}>{t('settings.free')}</Text>
-          <Text style={[appFont(12), { color: colors.textSecondary }]}>{t('settings.version', { version, content })}</Text>
-        </View>
+          <View style={styles.footer}>
+            <Text style={[appFont(20, 'bold'), { color: c.accentText }]}>{appName}</Text>
+            <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>{t('settings.free')}</Text>
+            <Text style={[appFont(12), styles.center, { color: c.tertiary }]}>
+              {t('settings.copyright', { year: String(new Date().getFullYear()), owner: copyrightOwner })}
+            </Text>
+            <Text style={[appFont(12), { color: c.tertiary }]}>{t('settings.version', { version, content })}</Text>
+          </View>
+        </HomeColumn>
       </ScrollView>
-      <StatusBarScrim />
+      <StatusBarFade />
 
       <LegalSheet visible={legalOpen} onClose={() => setLegalOpen(false)} />
     </View>
@@ -190,25 +198,17 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 20, gap: 20 },
-  title: { letterSpacing: -0.5 },
-  section: {
-    borderRadius: 18,
-    paddingVertical: 6,
-    overflow: 'visible',
-    elevation: 3,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  sectionTitle: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, marginHorizontal: 0 },
-  choiceLabel: { flex: 1 },
-  emptyRadio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5 },
-  action: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 16 },
-  actionIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginVertical: 8 },
-  actionTitle: { flex: 1, marginLeft: 12 },
-  footer: { alignItems: 'center', gap: 4, paddingTop: 8 },
+  center: { textAlign: 'center' },
+  body: { paddingTop: 24, gap: 24 },
+  section: { gap: 10 },
+  sectionCard: { overflow: 'hidden' },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 60 },
+  rowLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  choiceRow: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  segments: { marginLeft: 44 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 18, paddingVertical: 12, minHeight: 56 },
+  footer: { alignItems: 'center', gap: 4, paddingTop: 4 },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16 },
   sheetTitle: { textAlign: 'center', paddingHorizontal: 24, marginBottom: 4 },

@@ -1,6 +1,6 @@
 # Bericht: Inhaltsimport aus dem SwiftUI-Projekt
 
-Generiert von `tools/import-content.ts`. Quelle: `../../../Desktop/app/UniMatheApp/UniMathe/UniMathe`, Commit `131e0dec65`, Inhalts-Hash `6f91f7177142eaee`.
+Generiert von `tools/import-content.ts`. Quelle: `../../../Desktop/app/UniMatheApp/UniMathe/UniMathe`, Commit `aef2b2f446`, Inhalts-Hash `73fd80d81ef8d2ff`.
 
 ## Umfang
 
@@ -8,9 +8,10 @@ Generiert von `tools/import-content.ts`. Quelle: `../../../Desktop/app/UniMatheA
 - Lektionsschritte: DE 1514, EN 1166
 - Lernvideos: DE 96, EN 0
 - Übungen: DE 1360, EN 1360
-- Klausuren: 20 mit 117 Aufgaben (je Sprache)
+- Klausuren: 24 mit 144 Aufgaben (je Sprache)
+- Karteikarten: 739 in 48 Stapeln (je Sprache)
 - Verwendete Grafiken: 121 verschiedene, 206 Verwendungen
-- Stabile IDs in `tools/content-ids.lock.json`: 1477
+- Stabile IDs in `tools/content-ids.lock.json`: 1504
 
 ## DE/EN-Parität pro Thema
 

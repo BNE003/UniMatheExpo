@@ -106,6 +106,8 @@ export interface Exam {
 
 export interface TopicStats {
   lessonSteps: Localized<number>;
+  /** Kapitel der Lektion (LessonChapterCounter in HomeStyle.swift) */
+  lessonChapters: Localized<number>;
   lessonVisuals: Localized<number>;
   exercises: Record<Difficulty, number>;
 }
@@ -155,4 +157,39 @@ export interface ContentManifest {
   };
   courses: CourseEntry[];
   exams: ExamEntry[];
+}
+
+/** Art einer Karteikarte (FlashcardKind in Models/Flashcards.swift); steht als Überschrift auf der Karte. */
+export type FlashcardKind =
+  | 'definition'
+  | 'theorem'
+  | 'axiom'
+  | 'formula'
+  | 'exercise'
+  | 'example'
+  | 'counterexample'
+  | 'mistake'
+  | 'proof'
+  | 'method'
+  | 'test'
+  | 'intuition';
+
+/** Karteikarte in einer Sprache. Texte enthalten Inline-Formeln als \( … \). */
+export interface Flashcard {
+  /** Stabile, sprachunabhängige Kartennummer, z. B. "1.9-02" (Thema "1.9"). */
+  id: string;
+  type?: FlashcardKind;
+  question: string;
+  /** Formel zur Frage (LaTeX, abgesetzt) */
+  formula?: string;
+  /** Antwort als Formel (LaTeX, abgesetzt) */
+  answerFormula?: string;
+  /** Kurze Antwort in Worten */
+  answer?: string;
+  /** Ausführliche Erklärung, aufklappbar unter der Lösung */
+  explanation?: string;
+}
+
+export interface FlashcardFile {
+  decks: { topicId: string; cards: Flashcard[] }[];
 }

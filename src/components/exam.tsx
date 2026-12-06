@@ -3,22 +3,20 @@
  * ÜbungsklausurenView.swift / ExamDetailView.swift).
  */
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
 
+import { GlyphCircle } from '@/components/home';
 import { Icon } from '@/components/ui';
 import { icons, type IconName } from '@/content/icons';
 import { gradingScale } from '@/domain/exam';
 import { useT } from '@/i18n';
 import { useExamColors } from '@/theme/examStyle';
-import { appFont, withAlpha } from '@/theme/tokens';
+import { useHomeColors } from '@/theme/homeStyle';
+import { appFont, serifItalic, withAlpha } from '@/theme/tokens';
 
-/** Kursive Serifenschrift für mathematische Zeichen (iOS: Times New Roman italic). */
-export const serifItalic = (size: number): TextStyle => ({
-  fontFamily: Platform.select({ ios: 'Times New Roman', default: 'serif' }),
-  fontStyle: 'italic',
-  fontSize: size,
-});
+/** Kursive Serifenschrift für mathematische Zeichen (in src/theme/tokens.ts). */
+export { serifItalic };
 
 /** Feines Rasterpapier als Hintergrund (ExamGridPattern). `id` muss je Bildschirm eindeutig sein. */
 export function ExamGridPattern({ id, spacing = 22, color }: { id: string; spacing?: number; color?: string }) {
@@ -71,19 +69,25 @@ export function ExamBackButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Blauer Kreis mit mathematischem Zeichen (ExamGlyphBadge). */
-export function ExamGlyphBadge({ glyph, size = 48, accent }: { glyph: string; size?: number; accent?: string }) {
-  const c = useExamColors();
-  const fill = accent ?? c.accent;
+/**
+ * Blauer Kreis mit Verlauf und mathematischem Zeichen (ExamGlyphBadge); `inverted`: weißer Kreis mit
+ * blauem Zeichen für die blaue Karte.
+ */
+export function ExamGlyphBadge({ glyph, size = 48, inverted = false }: { glyph: string; size?: number; inverted?: boolean }) {
+  const c = useHomeColors();
+  const text = (
+    <Text style={[serifItalic(size * 0.5), { color: inverted ? c.accent : '#FFFFFF', lineHeight: size * 0.62 }]} allowFontScaling={false}>
+      {glyph}
+    </Text>
+  );
+  if (!inverted) return <GlyphCircle size={size}>{text}</GlyphCircle>;
   return (
     <View
       style={[
         styles.center,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: fill, boxShadow: `0 4px 10px ${withAlpha(fill, 0.45)}` },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFFFFF', boxShadow: `0 ${size * 0.06}px ${size * 0.24}px rgba(0, 0, 0, 0.12)` },
       ]}>
-      <Text style={[serifItalic(size * 0.5), { color: '#FFFFFF', lineHeight: size * 0.62 }]} allowFontScaling={false}>
-        {glyph}
-      </Text>
+      {text}
     </View>
   );
 }

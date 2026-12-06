@@ -11,6 +11,7 @@
  *   assets/content/<lang>/<themen-id>/exercises.json Übungen (aufgaben/)
  *   assets/content/<lang>/<id>/summary.json          Zusammenfassung (lerninhalt/), auch für Kurse
  *   assets/content/<lang>/exams/<klausur>.json       Probeklausuren (klausuren/)
+ *   assets/content/<lang>/flashcards.json            Karteikarten je Thema (karteikarten/karteikarten.json)
  *   src/content/generated/registry.ts                statische require()-Liste für Metro
  *   docs/content-import-report.md                    Prüfbericht
  *   tools/content-ids.lock.json                      Titel je stabiler Aufgaben-ID (ID-Stabilität)
@@ -34,6 +35,7 @@ import type {
   Localized,
   TopicEntry,
 } from '../src/content/types';
+import { lessonChapters } from '../src/domain/lesson';
 
 // ---------------------------------------------------------------------------
 // Konfiguration
@@ -58,7 +60,7 @@ const REGISTRY = join(ROOT, 'src/content/generated/registry.ts');
 const REPORT = join(ROOT, 'docs/content-import-report.md');
 const ID_LOCK = join(__dirname, 'content-ids.lock.json');
 const LANGS: Lang[] = ['de', 'en'];
-const CONTENT_DIRS = ['lerninhalt', 'beispiele', 'aufgaben', 'klausuren'];
+const CONTENT_DIRS = ['lerninhalt', 'beispiele', 'aufgaben', 'klausuren', 'karteikarten'];
 
 // ---------------------------------------------------------------------------
 // Schemas (entsprechen den Swift-Decodable-Modellen)
@@ -144,6 +146,34 @@ const ExerciseSchema = z.object({
   solutionSteps: z.array(z.string()).min(1),
 });
 const ExerciseFileSchema = z.object({ exercises: z.array(ExerciseSchema).min(1) });
+
+/** Text in beiden Sprachen oder ein String für beide (LocalizedText in Models/Flashcards.swift). */
+const LocalizedTextSchema = z.union([
+  z.string().transform((s) => ({ de: s, en: s })),
+  z.object({ de: z.string(), en: z.string().nullish() }).transform((t) => ({ de: t.de, en: t.en ?? t.de })),
+]);
+const FLASHCARD_KINDS = [
+  'definition', 'theorem', 'axiom', 'formula', 'exercise', 'example',
+  'counterexample', 'mistake', 'proof', 'method', 'test', 'intuition',
+] as const;
+const FlashcardFileSchema = z.object({
+  decks: z.array(
+    z.object({
+      topicID: z.string(),
+      cards: z.array(
+        z.object({
+          id: z.string(),
+          type: z.enum(FLASHCARD_KINDS).nullish().transform(undef),
+          question: LocalizedTextSchema,
+          formula: LocalizedTextSchema.nullish().transform(undef),
+          answerFormula: LocalizedTextSchema.nullish().transform(undef),
+          answer: LocalizedTextSchema.nullish().transform(undef),
+          explanation: LocalizedTextSchema.nullish().transform(undef),
+        }),
+      ),
+    }),
+  ),
+});
 
 const ExamSchema = z.object({
   exam: z.object({
@@ -446,6 +476,7 @@ function main() {
       const topicJson = {} as Localized<MathTopicJson>;
       const stats: TopicEntry['stats'] = {
         lessonSteps: { de: 0, en: 0 },
+        lessonChapters: { de: 0, en: 0 },
         lessonVisuals: { de: 0, en: 0 },
         exercises: { easy: 0, medium: 0, hard: 0 },
       };
@@ -491,6 +522,7 @@ function main() {
             if (s.visual) visualsUsed.set(s.visual, (visualsUsed.get(s.visual) ?? 0) + 1);
           });
           stats.lessonSteps[lang] = lesson.steps.length;
+          stats.lessonChapters[lang] = lessonChapters(lesson.steps).length;
           stats.lessonVisuals[lang] = lesson.steps.filter((s) => s.visual).length;
           totals.steps[lang] += lesson.steps.length;
           totals.lessons++;
@@ -613,6 +645,43 @@ function main() {
     });
   }
 
+  // --- Karteikarten (Models/Flashcards.swift) ------------------------------
+  const flashcardFile = readJson('karteikarten/karteikarten.json', FlashcardFileSchema);
+  const topicIds = new Set(courses.flatMap((c) => c.topics.map((t) => t.id)));
+  const cardIds = new Set<string>();
+  let flashcardCount = 0;
+  for (const deck of flashcardFile.decks) {
+    if (!topicIds.has(deck.topicID)) errors.push(`Karteikarten für unbekanntes Thema ${deck.topicID}`);
+    for (const card of deck.cards) {
+      if (cardIds.has(card.id)) errors.push(`Karteikarte doppelt: ${card.id}`);
+      cardIds.add(card.id);
+      if (!card.id.startsWith(`${deck.topicID}-`)) issues.push(`Karteikarte ${card.id} liegt im Stapel ${deck.topicID}`);
+      for (const field of ['question', 'formula', 'answerFormula', 'answer', 'explanation'] as const) {
+        const text = card[field];
+        if (text) for (const lang of LANGS) checkTex(text[lang], `Karteikarte ${card.id} ${field} (${lang})`);
+      }
+      flashcardCount++;
+    }
+  }
+  for (const lang of LANGS) {
+    const pick = (t?: Localized) => (t ? t[lang] : undefined);
+    writeJson(`${lang}/flashcards.json`, {
+      decks: flashcardFile.decks.map((deck) => ({
+        topicId: deck.topicID,
+        cards: deck.cards.map((card) => ({
+          id: card.id,
+          type: card.type,
+          question: card.question[lang],
+          formula: pick(card.formula),
+          answerFormula: pick(card.answerFormula),
+          answer: pick(card.answer),
+          explanation: pick(card.explanation),
+        })),
+      })),
+    });
+    register(`${lang}/flashcards`, `${lang}/flashcards.json`);
+  }
+
   // --- Grafiken: verwendete Namen gegen iOS-Implementierung -------------------
   const visualSwift = readFileSync(join(SRC, 'Views/LessonVectorVisuals.swift'), 'utf8');
   const implemented = new Set([...visualSwift.matchAll(/case "([A-Za-z0-9]+)":/g)].map((m) => m[1]));
@@ -686,6 +755,7 @@ function main() {
     `- Lernvideos: DE ${totals.videos.de}, EN ${totals.videos.en}`,
     `- Übungen: DE ${totals.exercises.de}, EN ${totals.exercises.en}`,
     `- Klausuren: ${exams.length} mit ${examExercises} Aufgaben (je Sprache)`,
+    `- Karteikarten: ${flashcardCount} in ${flashcardFile.decks.length} Stapeln (je Sprache)`,
     `- Verwendete Grafiken: ${visualsUsed.size} verschiedene, ${[...visualsUsed.values()].reduce((a, b) => a + b, 0)} Verwendungen`,
     `- Stabile IDs in \`tools/content-ids.lock.json\`: ${Object.keys(idLock).length}${idChanges.length ? ` (${idChanges.length} Änderungen übernommen)` : ''}`,
     '',
@@ -717,6 +787,7 @@ function main() {
 
   console.log(
     `Import ok: ${totals.topics} Themen, ${totals.exercises.de} Übungen/Sprache, ${exams.length} Klausuren, ` +
+      `${flashcardCount} Karteikarten, ` +
       `${visualsUsed.size} Grafiken, Commit ${commit.slice(0, 10)}${dirtyFiles.length ? ' (dirty)' : ''}. ` +
       `Bericht: ${relative(ROOT, REPORT)}`,
   );

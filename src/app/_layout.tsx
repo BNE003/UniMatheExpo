@@ -54,8 +54,15 @@ function RootStack() {
           headerBackButtonDisplayMode: 'minimal',
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="course/[courseId]" />
-        <Stack.Screen name="topic/[topicId]" options={{ title: '' }} />
+        {/* Kurs- und Themenseite mit eigenem Kopf (Rasterpapier, Zurück-Kapsel) wie iOS */}
+        <Stack.Screen name="course/[courseId]" options={{ headerShown: false }} />
+        <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
+        {/* Karteikarten: Stapelansicht, Abfrage und Lernrunde (Vollbild wie fullScreenCover) */}
+        <Stack.Screen name="flashcards/[topicId]" options={{ headerShown: false }} />
+        <Stack.Screen name="flashcards/review" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+        <Stack.Screen name="flashcards/round/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+        {/* Lernplan: Themenauswahl und Übersicht mit eigenem Kopf (LearningPlanView) */}
+        <Stack.Screen name="plan" options={{ headerShown: false }} />
         <Stack.Screen name="summary/[topicId]" />
         <Stack.Screen name="exam/[examKey]" />
         <Stack.Screen name="exercises/[topicId]" />

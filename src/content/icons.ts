@@ -81,6 +81,7 @@ export const icons = {
   back: { ios: 'arrow.left', android: 'arrow_back' },
   forward: { ios: 'arrow.right', android: 'arrow_forward' },
   check: { ios: 'checkmark', android: 'check' },
+  pencil: { ios: 'pencil', android: 'edit' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right' },
   summary: { ios: 'doc.text', android: 'description' },
   exercises: { ios: 'pencil.line', android: 'edit_note' },
@@ -121,6 +122,16 @@ export const icons = {
   circle: { ios: 'circle', android: 'radio_button_unchecked' },
   flagCheckered: { ios: 'flag.checkered', android: 'sports_score' },
   warningOutline: { ios: 'exclamationmark.triangle', android: 'warning' },
+  // Neues Design und Karteikarten (HomeScreen.swift, Flashcard*View.swift)
+  arrowUpRight: { ios: 'arrow.up.right', android: 'north_east' },
+  list: { ios: 'list.bullet', android: 'format_list_bulleted' },
+  cards: { ios: 'rectangle.stack', android: 'style' },
+  plus: { ios: 'plus', android: 'add' },
+  shuffle: { ios: 'shuffle', android: 'shuffle' },
+  calendarClock: { ios: 'calendar.badge.clock', android: 'event_repeat' },
+  undo: { ios: 'arrow.uturn.backward', android: 'undo' },
+  retry: { ios: 'arrow.counterclockwise', android: 'replay' },
+  topicsGrid: { ios: 'square.grid.2x2', android: 'grid_view' },
 } as const satisfies Record<string, IconName>;
 
 export const knownSfSymbols = (): string[] => Object.keys(SF_TO_MATERIAL);

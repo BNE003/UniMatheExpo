@@ -2,7 +2,7 @@
  * Zugriff auf die importierten Inhalte – ausschließlich über stabile IDs.
  */
 import { contentFiles, manifest } from './generated/registry';
-import type { CourseEntry, Exam, ExerciseFile, Lang, Lesson, Summary, TopicEntry } from './types';
+import type { CourseEntry, Exam, ExerciseFile, FlashcardFile, Lang, Lesson, Summary, TopicEntry } from './types';
 
 export { manifest };
 
@@ -16,6 +16,8 @@ export const loadExercises = (lang: Lang, topicId: string) => file<ExerciseFile>
 /** Zusammenfassung eines Themas oder eines ganzen Kurses (ID "3" bzw. "3.3"). */
 export const loadSummary = (lang: Lang, id: string) => file<Summary>(`${lang}/${id}/summary`);
 export const loadExam = (lang: Lang, examKey: string) => file<Exam>(`${lang}/exams/${examKey}`);
+/** Alle Karteikarten einer Sprache, nach Themen in Dateireihenfolge. */
+export const loadFlashcards = (lang: Lang) => file<FlashcardFile>(`${lang}/flashcards`) ?? { decks: [] };
 
 export function findCourse(courseId: string): CourseEntry | undefined {
   return manifest.courses.find((c) => c.id === courseId);

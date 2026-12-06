@@ -212,3 +212,60 @@ export function exerciseStepsHtml(steps: readonly string[], lang: Lang): string 
     .map((s, i) => `<div class="ex-step"><div class="ex-step-head">${label} ${i + 1}</div><div>${lineBreaks(s)}</div></div>`)
     .join('');
 }
+
+// ---------------------------------------------------------------------------
+// Karteikarten (FlashcardFace in Views/FlashcardReviewView.swift)
+
+export interface FlashcardHtmlColors {
+  blueSoft: string;
+  yellowSoft: string;
+  yellowBorder: string;
+  yellowText: string;
+  explanationFill: string;
+  border: string;
+  secondary: string;
+}
+
+/** Formelkasten in eigener Farbe (LessonFormulaView auf getöntem Grund). */
+function tintedFormula(formula: string, lang: Lang, fill: string, border: string): string {
+  return formulaBox(formula, lang).replace(
+    '<div class="formula-card">',
+    `<div class="formula-card fc-formula" style="background:${fill};border-color:${border}">`,
+  );
+}
+
+/** Vorderseite: Frage in Worten, darunter optional die Formel auf blauem Grund. */
+export function flashcardQuestionHtml(card: { question: string; formula?: string }, lang: Lang, colors: FlashcardHtmlColors): string {
+  const question = `<div class="fc-question">${richText(card.question)}</div>`;
+  return card.formula ? question + tintedFormula(card.formula, lang, colors.blueSoft, 'transparent') : question;
+}
+
+const lightbulb = (color: string) =>
+  `<svg class="fc-bulb" viewBox="0 0 24 24" aria-hidden="true"><path fill="${color}" d="M9 21h6v-1H9v1zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2z"/></svg>`;
+
+/**
+ * Rückseite: Antwortformel auf gelbem Grund, Antwort in Worten und die aufklappbare Erklärung.
+ * Antippen der Erklärung meldet `explain` (MathView onAction).
+ */
+export function flashcardAnswerHtml(
+  card: { answerFormula?: string; answer?: string; explanation?: string },
+  lang: Lang,
+  colors: FlashcardHtmlColors,
+  showExplanation: boolean,
+): string {
+  const parts: string[] = [];
+  if (card.answerFormula) parts.push(tintedFormula(card.answerFormula, lang, colors.yellowSoft, colors.yellowBorder));
+  if (card.answer) parts.push(`<div class="fc-answer">${richText(card.answer)}</div>`);
+  if (card.explanation) {
+    const title = lang === 'en' ? 'Explanation' : 'Erklärung';
+    parts.push(
+      `<div class="fc-expl" style="background:${colors.explanationFill};border-color:${colors.border}">` +
+        `<div class="fc-expl-head" data-action="explain" role="button" aria-expanded="${showExplanation}">` +
+        `${lightbulb(colors.yellowText)}<span class="fc-expl-title">${title}</span>` +
+        `<span class="fc-chevron${showExplanation ? ' open' : ''}" style="border-color:${colors.secondary}"></span></div>` +
+        (showExplanation ? `<div class="fc-expl-body">${richText(card.explanation)}</div>` : '') +
+        '</div>',
+    );
+  }
+  return parts.join('');
+}
