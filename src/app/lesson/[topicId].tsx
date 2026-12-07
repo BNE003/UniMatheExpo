@@ -17,6 +17,7 @@ import { setTopicCompleted } from '@/storage/learningPlan';
 import { loadLessonStep, saveLessonStep } from '@/storage/lessonProgress';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont } from '@/theme/tokens';
+import { requestReview } from '@/features/review';
 
 export default function LessonScreen() {
   const { topicId } = useLocalSearchParams<{ topicId: string }>();
@@ -58,6 +59,7 @@ export default function LessonScreen() {
   const finish = () => {
     saveLessonStep(lang, topicId, 0);
     router.back();
+    requestReview('lessonCompleted', 0.6);
   };
 
   return (

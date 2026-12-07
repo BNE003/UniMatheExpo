@@ -6,7 +6,6 @@ import * as WebBrowser from 'expo-web-browser';
 import { Linking } from 'react-native';
 
 import { links } from '@/config/links';
-import { markReviewAsked, registerLaunchAndShouldAskForReview } from '@/storage/settings';
 
 /** Webseite im In-App-Browser öffnen (Custom Tabs auf Android). */
 export function openWebPage(url: string) {
@@ -27,17 +26,4 @@ export async function rateApp() {
     // auf den Store-Link ausweichen
   }
   await Linking.openURL(StoreReview.storeUrl() ?? links.playStore);
-}
-
-/** SettingsModel.trackAppLaunch: ab dem 2. Start einmalig nach einer Bewertung fragen. */
-export async function maybeAskForReviewOnLaunch() {
-  if (!registerLaunchAndShouldAskForReview()) return;
-  try {
-    if (await StoreReview.isAvailableAsync()) {
-      await StoreReview.requestReview();
-      markReviewAsked();
-    }
-  } catch {
-    // ohne Play-Dienste (z. B. Emulator) einfach nichts tun
-  }
 }

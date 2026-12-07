@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { OnboardingRestartContext } from '@/features/onboarding/control';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
-import { maybeAskForReviewOnLaunch } from '@/features/settings/actions';
+import { registerLaunch } from '@/features/review';
 import { LanguageProvider } from '@/i18n';
 import { preloadMathRenderer } from '@/math/MathView';
 import { isOnboardingComplete, resetOnboarding } from '@/storage/onboarding';
@@ -31,9 +31,9 @@ function RootStack() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background);
   }, [colors.background]);
-  // Bewertungsabfrage ab dem 2. Start (SettingsModel.trackAppLaunch)
+  // Ersten Start merken: Die Bewertungsabfrage kommt nur nach Erfolgserlebnissen (ReviewPrompter.swift).
   useEffect(() => {
-    maybeAskForReviewOnLaunch();
+    registerLaunch();
   }, []);
   // Onboarding beim ersten Öffnen (bis es abgeschlossen ist) und nach dem Zurücksetzen in den Einstellungen.
   const [onboardingDone, setOnboardingDone] = useState(isOnboardingComplete);

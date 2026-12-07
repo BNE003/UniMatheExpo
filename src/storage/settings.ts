@@ -13,8 +13,6 @@ const KEYS = {
   language: 'settings.language',
   appearance: 'settings.appearance',
   haptics: 'settings.haptics',
-  launchCount: 'review.launchCount',
-  askedForReview: 'review.asked',
 } as const;
 
 function read(key: string): string | null {
@@ -48,15 +46,3 @@ export const saveAppearance = (value: AppearancePreference) => write(KEYS.appear
 /** Haptisches Feedback ist standardmäßig an. */
 export const loadHapticsEnabled = () => read(KEYS.haptics) !== 'false';
 export const saveHapticsEnabled = (enabled: boolean) => write(KEYS.haptics, enabled ? 'true' : 'false');
-
-/**
- * SettingsModel.trackAppLaunch: zählt Starts und meldet ab dem 2. Start einmalig,
- * dass nach einer Bewertung gefragt werden soll.
- */
-export function registerLaunchAndShouldAskForReview(): boolean {
-  if (read(KEYS.askedForReview) === 'true') return false;
-  const count = Number(read(KEYS.launchCount) ?? '0') + 1;
-  write(KEYS.launchCount, String(count));
-  return count >= 2;
-}
-export const markReviewAsked = () => write(KEYS.askedForReview, 'true');

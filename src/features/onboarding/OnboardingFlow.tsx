@@ -1,7 +1,8 @@
 /**
- * Ablauf des Onboardings (OnboardingCoordinator.swift, OnboardingManager.swift): zwölf Schritte auf
+ * Ablauf des Onboardings (OnboardingCoordinator.swift, OnboardingManager.swift): dreizehn Schritte auf
  * blauem Karoraster, oben Zurück und Fortschritt (nicht auf der Willkommensseite). Statt der
- * Kaufseite am Ende startet der Lernplan direkt – auf Android ist alles kostenlos.
+ * Kaufseite zeigt der letzte Schritt, dass alles kostenlos und ohne Werbung ist; „Plan starten“
+ * startet dort den Lernplan.
  * Die Android-Zurück-Taste geht einen Schritt zurück; der Ladescreen wird dabei übersprungen.
  */
 import { StatusBar } from 'expo-status-bar';
@@ -17,6 +18,7 @@ import { ForcedScheme } from '@/theme/ThemeProvider';
 
 import { GridBackground, OnboardingContext, OnboardingHeader, makeT, type OnboardingContextValue } from './kit';
 import { ExamPreviewScreen, HurdleSolutionsScreen, TopicShowcaseScreen } from './screens/content';
+import { FreeScreen } from './screens/free';
 import { BuildingPlanScreen, PlanSummaryScreen } from './screens/plan';
 import { DailyTimeScreen, ExamSelectionScreen, ExamTimingScreen, FitnessScreen, GoalScreen, HurdlesScreen } from './screens/questions';
 import { WelcomeScreen } from './screens/welcome';
@@ -34,10 +36,11 @@ const SCREENS = [
   'topicsShowcase',
   'buildingPlan',
   'planSummary',
+  'free',
 ] as const;
 type Screen = (typeof SCREENS)[number];
 
-const COMPONENTS: Record<Exclude<Screen, 'planSummary'>, ComponentType> = {
+const COMPONENTS: Record<Exclude<Screen, 'free'>, ComponentType> = {
   welcome: WelcomeScreen,
   examSelection: ExamSelectionScreen,
   examPreview: ExamPreviewScreen,
@@ -49,6 +52,7 @@ const COMPONENTS: Record<Exclude<Screen, 'planSummary'>, ComponentType> = {
   dailyTime: DailyTimeScreen,
   topicsShowcase: TopicShowcaseScreen,
   buildingPlan: BuildingPlanScreen,
+  planSummary: PlanSummaryScreen,
 };
 
 /** Fortschritt 0…1 für den Balken oben; die Willkommensseite zählt nicht mit (screenProgress). */
@@ -131,7 +135,7 @@ export function OnboardingFlow({ onDone }: { onDone: () => void }) {
   }, []);
 
   const context = useMemo<OnboardingContextValue>(() => ({ lang, answers, update, next, t: makeT(lang) }), [lang, answers, update, next]);
-  const Content = screen === 'planSummary' ? null : COMPONENTS[screen];
+  const Content = screen === 'free' ? null : COMPONENTS[screen];
 
   return (
     <ForcedScheme scheme="light">
@@ -147,7 +151,7 @@ export function OnboardingFlow({ onDone }: { onDone: () => void }) {
             )}
             <View style={styles.flex}>
               <Animated.View key={screen} entering={back ? enterBack : enterForward} exiting={exit} style={StyleSheet.absoluteFill}>
-                {Content ? <Content /> : <PlanSummaryScreen onStart={finish} />}
+                {Content ? <Content /> : <FreeScreen onStart={finish} />}
               </Animated.View>
             </View>
           </View>

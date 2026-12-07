@@ -22,6 +22,8 @@ import { cardsForTopic } from '@/storage/flashcards';
 import { useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont } from '@/theme/tokens';
 import { haptics, useSuccessHaptic } from '@/features/haptics';
+import { roundEarnsReview } from '@/domain/reviewPrompt';
+import { requestReview } from '@/features/review';
 
 export default function FlashcardRoundScreen() {
   const { topicId, shuffle } = useLocalSearchParams<{ topicId: string; shuffle?: string }>();
@@ -35,7 +37,10 @@ export default function FlashcardRoundScreen() {
   const [revealed, setRevealed] = useState(false);
   const topicTitle = findTopic(topicId)?.topic.title[lang] ?? '';
 
-  useSuccessHaptic(session.isFinished);
+  // Nur nach einer gelungenen Runde nach einer Bewertung fragen, nicht nach einem Frust-Erlebnis.
+  useSuccessHaptic(session.isFinished, () => {
+    if (roundEarnsReview(session.total, session.knownCount)) requestReview('flashcardsCompleted', 1.0);
+  });
 
   const reveal = () => {
     if (revealed) return;

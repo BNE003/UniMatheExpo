@@ -45,6 +45,8 @@ import { examDescriptionHtml, examStepBodyHtml } from '@/math/templates';
 import { useExamColors } from '@/theme/examStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 import { haptics } from '@/features/haptics';
+import { examEarnsReview } from '@/domain/reviewPrompt';
+import { requestReview } from '@/features/review';
 
 type Phase = 'intro' | 'running' | 'finished';
 
@@ -56,6 +58,10 @@ export default function ExamScreen() {
   const exam = useMemo(() => loadExam(lang, examKey), [lang, examKey]);
   const [phase, setPhase] = useState<Phase>('intro');
   const [endsAt, setEndsAt] = useState(0);
+  const solvedCount = useRef(0);
+  const onSolvedCount = useCallback((count: number) => {
+    solvedCount.current = count;
+  }, []);
 
   const confirmEnd = useCallback(() => {
     Alert.alert(t('exam.inProgress'), t('exam.confirmEnd'), [
@@ -69,9 +75,12 @@ export default function ExamScreen() {
   usePreventRemove(phase === 'running', confirmEnd);
 
   // endExam(): Klausur schließen
+  // Wer den Großteil der Klausur gelöst hat, hat gerade ein Erfolgserlebnis (ExamDetailView.endExam).
   useEffect(() => {
-    if (phase === 'finished') router.back();
-  }, [phase]);
+    if (phase !== 'finished') return;
+    router.back();
+    if (exam && examEarnsReview(exam.exercises.length, solvedCount.current)) requestReview('examFinished', 0.8);
+  }, [phase, exam]);
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
@@ -94,7 +103,7 @@ export default function ExamScreen() {
           }}
         />
       ) : (
-        <ExamPaper exam={exam} endsAt={endsAt} onRequestEnd={confirmEnd} onElapsed={() => setPhase('finished')} />
+        <ExamPaper exam={exam} endsAt={endsAt} onRequestEnd={confirmEnd} onElapsed={() => setPhase('finished')} onSolvedCount={onSolvedCount} />
       )}
     </View>
   );
@@ -197,11 +206,13 @@ function ExamPaper({
   endsAt,
   onRequestEnd,
   onElapsed,
+  onSolvedCount,
 }: {
   exam: Exam;
   endsAt: number;
   onRequestEnd: () => void;
   onElapsed: () => void;
+  onSolvedCount: (count: number) => void;
 }) {
   const c = useExamColors();
   const t = useT();
@@ -212,6 +223,7 @@ function ExamPaper({
   const [openSolutions, setOpenSolutions] = useState<ReadonlySet<number>>(new Set());
   const [expandedSteps, setExpandedSteps] = useState<ReadonlyMap<number, ReadonlySet<number>>>(new Map());
   const [solved, setSolved] = useState<ReadonlySet<number>>(new Set());
+  useEffect(() => onSolvedCount(solved.size), [solved, onSolvedCount]);
   const [current, setCurrent] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const [showOverview, setShowOverview] = useState(false);

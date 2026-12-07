@@ -21,6 +21,8 @@ import { previewRating, stateFor } from '@/storage/flashcards';
 import { phaseColors, useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 import { haptics, useSuccessHaptic } from '@/features/haptics';
+import { reviewSessionEarnsReview } from '@/domain/reviewPrompt';
+import { requestReview } from '@/features/review';
 
 export default function FlashcardReviewScreen() {
   const c = useHomeColors();
@@ -32,7 +34,9 @@ export default function FlashcardReviewScreen() {
   const [revealed, setRevealed] = useState(false);
   // Zeitpunkt für die Beschriftungen; wird beim Aufdecken neu gesetzt.
   const [now, setNow] = useState(Date.now);
-  useSuccessHaptic(session.isFinished);
+  useSuccessHaptic(session.isFinished, () => {
+    if (reviewSessionEarnsReview(session.total)) requestReview('flashcardsCompleted');
+  });
   const reveal = () => {
     if (revealed) return;
     haptics.selection();

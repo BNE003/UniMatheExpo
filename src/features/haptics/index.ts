@@ -95,11 +95,21 @@ export const haptics = {
   toggle: (on: boolean) => play(on ? 'toggleOn' : 'toggleOff'),
 };
 
-/** Erfolgs-Feedback, sobald `finished` von false auf true wechselt – nicht schon beim Öffnen (onChange(of: isFinished)). */
-export function useSuccessHaptic(finished: boolean) {
+/**
+ * Erfolgs-Feedback, sobald `finished` von false auf true wechselt – nicht schon beim Öffnen
+ * (onChange(of: isFinished)). `onFinished` läuft im selben Moment, z. B. für die Bewertungsabfrage.
+ */
+export function useSuccessHaptic(finished: boolean, onFinished?: () => void) {
   const previous = useRef(finished);
+  const callback = useRef(onFinished);
   useEffect(() => {
-    if (finished && !previous.current) haptics.success();
+    callback.current = onFinished;
+  });
+  useEffect(() => {
+    if (finished && !previous.current) {
+      haptics.success();
+      callback.current?.();
+    }
     previous.current = finished;
   }, [finished]);
 }

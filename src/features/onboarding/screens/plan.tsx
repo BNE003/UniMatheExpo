@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Icon } from '@/components/ui';
@@ -21,6 +21,62 @@ import { GOALS, OTHER_SUBJECT_KEY, TIMINGS, daysValue, findSubject, phaseLabels,
 
 const RING = 200;
 const STROKE = 18;
+
+/** Versatz der Geisterbilder in Vielfachen der Verwischung (senkrecht, in Zählrichtung). */
+const GHOSTS = [-2, -1, 1, 2] as const;
+/** Länge der Verwischung bei voller Unschärfe (pt) und Dauer bis zum Einrasten. */
+const SMEAR = 9;
+const SETTLE_MS = 300;
+
+/**
+ * Ziffer mit Bewegungsunschärfe beim Wechsel (.contentTransition(.numericText(value:))):
+ * Sie rollt von unten ein und verwischt dabei senkrecht – gezeichnet als halbtransparente,
+ * senkrecht versetzte Geisterbilder, das funktioniert auf allen Geräten. Beim schnellen
+ * Hochzählen bleibt die Einerstelle verwischt, an den Pausen (25, 50, 75 %) und am Ende rastet
+ * sie scharf ein.
+ */
+function BlurDigit({ digit }: { digit: string }) {
+  const motion = useSharedValue(0);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    motion.set(
+      withSequence(
+        withTiming(1, { duration: 0 }),
+        withTiming(0, { duration: SETTLE_MS, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }),
+      ),
+    );
+  }, [digit, motion]);
+
+  const main = useAnimatedStyle(() => ({
+    opacity: 1 - 0.45 * motion.get(),
+    transform: [{ translateY: motion.get() * SMEAR * 0.6 }],
+  }));
+
+  return (
+    <View>
+      {GHOSTS.map((step) => (
+        <Ghost key={step} digit={digit} step={step} motion={motion} />
+      ))}
+      <Animated.Text style={[displayFont(58), styles.percent, main]}>{digit}</Animated.Text>
+    </View>
+  );
+}
+
+function Ghost({ digit, step, motion }: { digit: string; step: number; motion: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => ({
+    opacity: motion.get() * (Math.abs(step) === 1 ? 0.32 : 0.16),
+    transform: [{ translateY: motion.get() * SMEAR * (0.6 + step * 0.5) }],
+  }));
+  return (
+    <Animated.Text style={[displayFont(58), styles.percent, styles.ghost, style]} aria-hidden>
+      {digit}
+    </Animated.Text>
+  );
+}
 
 export function BuildingPlanScreen() {
   const { lang, answers, next, t } = useOnboarding();
@@ -101,7 +157,15 @@ export function BuildingPlanScreen() {
             transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
           />
         </Svg>
-        <Text style={[displayFont(58), styles.percent]}>{progress}%</Text>
+        <View style={styles.percentRow}>
+          {/* Von rechts gezählt, damit die Einerstelle beim Sprung von 9 auf 10 dieselbe bleibt. */}
+          {String(progress)
+            .split('')
+            .map((digit, index, all) => (
+              <BlurDigit key={all.length - index} digit={digit} />
+            ))}
+          <Text style={[displayFont(58), styles.percent]}>%</Text>
+        </View>
       </View>
       <View style={styles.spacer} />
       <Card radius={24} depth={5} style={styles.steps}>
@@ -153,8 +217,8 @@ function SpinningArc() {
 // ---------------------------------------------------------------------------
 // 12 · Dein Plan
 
-export function PlanSummaryScreen({ onStart }: { onStart: () => void }) {
-  const { lang, answers, t } = useOnboarding();
+export function PlanSummaryScreen() {
+  const { lang, answers, next, t } = useOnboarding();
   const subject = findSubject(answers.examKey);
   const timing = answers.timing ?? 'noDate';
   const goal = GOALS[answers.goal ?? 'good'];
@@ -190,7 +254,7 @@ export function PlanSummaryScreen({ onStart }: { onStart: () => void }) {
   );
 
   return (
-    <OnboardingPage footer={<PrimaryButton title={t('Plan starten', 'Start my plan')} onPress={onStart} />}>
+    <OnboardingPage footer={<PrimaryButton title={t('Weiter', 'Continue')} onPress={next} />}>
       <Appear>
         <HighlightTitle line1={t('Dein Plan für', 'Your plan for')} line2={`${subject.title[lang]}.`} />
       </Appear>
@@ -241,6 +305,8 @@ const styles = StyleSheet.create({
   smallSpacer: { flex: 1, minHeight: 12, maxHeight: 40 },
   buildTitle: { color: '#FFFFFF', letterSpacing: -1, textAlign: 'center' },
   ring: { width: RING, height: RING, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  percentRow: { flexDirection: 'row', alignItems: 'center' },
+  ghost: { position: 'absolute', left: 0, top: 0 },
   percent: { color: '#FFFFFF', letterSpacing: -2, fontVariant: ['tabular-nums'] },
   steps: { padding: 18, gap: 16 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

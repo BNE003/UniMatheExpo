@@ -4,7 +4,16 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeInDown, ReduceMotion, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+  type EntryExitAnimationFunction,
+} from 'react-native-reanimated';
 
 import { TopicSymbol } from '@/components/home';
 import { Icon } from '@/components/ui';
@@ -15,12 +24,43 @@ import { haptics } from '@/features/haptics';
 import { Appear, Card, HighlightTitle, IconTile, Lead, NavyNote, OB, OnboardingPage, PrimaryButton, obIcon, useOnboarding } from '../kit';
 import { BRIDGE_COURSE_KEY, HURDLES, OTHER_SUBJECT_KEY, allTopics, findSubject, subjectExams, subjectTopics, type Hurdle, type OnboardingTopic } from '../profile';
 
-/** Karte fliegt gefächert und leicht gedreht herein (FannedCard). */
+const easeOut = Easing.out(Easing.cubic);
+
+/** Ruhiges Hereingleiten von unten, ohne Nachfedern. */
+const cardEntering =
+  (index: number): EntryExitAnimationFunction =>
+  () => {
+    'worklet';
+    const delay = 120 + index * 110;
+    const timing = { easing: easeOut, reduceMotion: ReduceMotion.System };
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: 22 }] },
+      animations: {
+        opacity: withDelay(delay, withTiming(1, { ...timing, duration: 320 })),
+        transform: [{ translateY: withDelay(delay, withTiming(0, { ...timing, duration: 460 })) }],
+      },
+    };
+  };
+
+/** Häkchen „In der App“: kurzes, sanftes Aufploppen mit einem kleinen Überschwinger statt Federn. */
+const badgeEntering: EntryExitAnimationFunction = () => {
+  'worklet';
+  const pop = { easing: Easing.out(Easing.back(1.4)), reduceMotion: ReduceMotion.System };
+  return {
+    initialValues: { opacity: 0, transform: [{ scale: 0.82 }] },
+    animations: {
+      opacity: withDelay(550, withTiming(1, { duration: 200, easing: easeOut, reduceMotion: ReduceMotion.System })),
+      transform: [{ scale: withDelay(550, withTiming(1, { ...pop, duration: 340 })) }],
+    },
+  };
+};
+
+/** Karte gleitet gefächert und leicht gedreht herein (FannedCard). */
 function Fanned({ index, children }: { index: number; children: ReactNode }) {
   const rotation = [-1.8, 1.4, -0.9][index % 3];
   const x = [0, 10, -6][index % 3];
   return (
-    <Animated.View entering={FadeInDown.delay(120 + index * 120).springify().damping(14)}>
+    <Animated.View entering={cardEntering(index)}>
       <View style={{ transform: [{ translateX: x }, { rotate: `${rotation}deg` }] }}>{children}</View>
     </Animated.View>
   );
@@ -183,6 +223,19 @@ const CHIP_W = 196;
 const CHIP_H = 64;
 const CHIP_GAP = 12;
 const ROW_GAP = 14;
+const ROW_H = CHIP_H + 4;
+
+/**
+ * Wie viele Laufreihen (höchstens ROWS) in die Fläche unter der Karte passen und wie weit sie
+ * nach unten rücken: 16–32 pt Abstand zur Karte, darunter mindestens 12 pt Luft zum Knopf.
+ */
+function marqueeLayout(space: number): { rows: number; gap: number } {
+  const fit = Math.floor((space - 16 - 12 + ROW_GAP) / (ROW_H + ROW_GAP));
+  const rows = Math.max(1, Math.min(ROWS, fit));
+  const height = rows * ROW_H + (rows - 1) * ROW_GAP;
+  const gap = Math.round(Math.min(32, Math.max(16, (space - height - 12) * 0.3)));
+  return { rows, gap };
+}
 const SPEED = 24; // Punkte pro Sekunde
 
 export function TopicShowcaseScreen() {
@@ -204,6 +257,9 @@ export function TopicShowcaseScreen() {
     const perRow = Math.max(4, Math.ceil(topics.length / ROWS));
     return Array.from({ length: ROWS }, (_, row) => Array.from({ length: perRow }, (_, i) => topics[(row * perRow + i) % topics.length]));
   }, [topics]);
+
+  const [space, setSpace] = useState<number | null>(null);
+  const marquee = space === null ? null : marqueeLayout(space);
 
   const topicsText = t(`${subjectTopicCount} Themen`, `${subjectTopicCount} topics`);
   const detail =
@@ -227,7 +283,7 @@ export function TopicShowcaseScreen() {
         <Card fill={OB.yellow} radius={22} depth={5} style={styles.examCard}>
           <View style={styles.examHead}>
             <Text style={[appFont(12, 'bold'), styles.examKicker]}>{isOther ? t('DEIN FACH', 'YOUR SUBJECT') : t('DEINE KLAUSUR', 'YOUR EXAM')}</Text>
-            <Animated.View entering={ZoomIn.delay(550).springify().damping(9)} style={styles.inApp}>
+            <Animated.View entering={badgeEntering} style={styles.inApp}>
               <Icon name={obIcon('checkmark')} size={12} color="#FFFFFF" />
               <Text style={[appFont(13, 'bold'), styles.white]}>{t('In der App', 'In the app')}</Text>
             </Animated.View>
@@ -244,21 +300,25 @@ export function TopicShowcaseScreen() {
         </Card>
       </Appear>
 
-      <View style={styles.flexSpacer} />
-      <Appear delay={0.25}>
-        <View
-          style={styles.marquee}
-          accessible
-          accessibilityLabel={topics
-            .slice(0, 8)
-            .map((topic) => topic.title[lang])
-            .join(', ')}>
-          {rows.map((row, index) => (
-            <MarqueeRow key={index} topics={row} movesLeft={index % 2 === 0} phase={index * 3 * SPEED} />
-          ))}
-        </View>
-      </Appear>
-      <View style={styles.smallSpacer} />
+      {/* Restfläche unter der Karte: so viele Laufreihen wie hineinpassen (auch auf kleinen Displays),
+          mit kurzem Abstand zur Karte; übriger Platz bleibt unten. */}
+      <View style={styles.flex} onLayout={(e) => setSpace(e.nativeEvent.layout.height)}>
+        {marquee && (
+          <Appear delay={0.25} style={{ marginTop: marquee.gap }}>
+            <View
+              style={styles.marquee}
+              accessible
+              accessibilityLabel={topics
+                .slice(0, 8)
+                .map((topic) => topic.title[lang])
+                .join(', ')}>
+              {rows.slice(0, marquee.rows).map((row, index) => (
+                <MarqueeRow key={index} topics={row} movesLeft={index % 2 === 0} phase={index * 3 * SPEED} />
+              ))}
+            </View>
+          </Appear>
+        )}
+      </View>
     </OnboardingPage>
   );
 }
@@ -321,8 +381,6 @@ const styles = StyleSheet.create({
   examKicker: { color: 'rgba(14, 24, 56, 0.65)', letterSpacing: 1.3 },
   inApp: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: OB.navy },
   examRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  flexSpacer: { flex: 1, minHeight: 20 },
-  smallSpacer: { flex: 1, minHeight: 12, maxHeight: 40 },
   marquee: { gap: ROW_GAP, marginHorizontal: -20 },
   marqueeRow: { height: CHIP_H + 4, overflow: 'hidden' },
   marqueeTrack: { flexDirection: 'row', gap: CHIP_GAP, position: 'absolute', left: 0, top: 0 },

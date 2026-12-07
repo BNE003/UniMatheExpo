@@ -15,13 +15,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
+import { videoCountsAsWatched } from '@/domain/reviewPrompt';
 import { useVideoCaptureProtection } from '@/features/lesson/useVideoCaptureProtection';
+import { videoWatched } from '@/features/review';
 import { VideoWatermark } from '@/features/lesson/VideoWatermark';
 import { useT } from '@/i18n';
 import { appFont } from '@/theme/tokens';
@@ -32,13 +34,30 @@ export default function VideoScreen() {
   const insets = useSafeAreaInsets();
   useVideoCaptureProtection();
   const player = useVideoPlayer({ uri: url, metadata: title ? { title } : undefined }, (p) => {
+    p.timeUpdateEventInterval = 0.5;
     p.play();
   });
+
+  // Jede wirklich abgespielte Sekunde einmal zählen, auch nach dem Zurückspulen; Sprünge zählen nicht (recordPlayback).
+  const watchedSeconds = useRef(new Set<number>());
+  const previousTime = useRef(0);
+  const recordPlayback = (time: number) => {
+    if (!Number.isFinite(time) || time < 0) return;
+    const previous = previousTime.current;
+    previousTime.current = time;
+    if (time < previous || time - previous > 2) return;
+    for (let second = Math.floor(previous); second < Math.floor(time); second++) watchedSeconds.current.add(second);
+  };
+  useEventListener(player, 'timeUpdate', ({ currentTime }) => recordPlayback(currentTime));
   const { status, error } = useEvent(player, 'statusChange', { status: player.status, error: undefined });
 
   // Am Ende automatisch zurück zur Lektion
+  // Ein fast ganz gesehenes Video zählt für die Bewertungsabfrage (LandscapePlayerController.onWatched).
   useEventListener(player, 'playToEnd', () => {
+    recordPlayback(player.duration);
+    const watched = videoCountsAsWatched(watchedSeconds.current.size, player.duration);
     if (router.canGoBack()) router.back();
+    if (watched && url) videoWatched(url);
   });
 
   useEffect(() => {
