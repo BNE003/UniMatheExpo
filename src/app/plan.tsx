@@ -42,6 +42,7 @@ import { useLang, useT } from '@/i18n';
 import { deletePlan, savePlan, setTopicCompleted, useLearningPlan } from '@/storage/learningPlan';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont, serifItalic, withAlpha } from '@/theme/tokens';
+import { haptics } from '@/features/haptics';
 
 const courses = manifest.courses;
 const allTopics = leafTopics(courses);
@@ -140,6 +141,7 @@ function Builder({
   );
 
   const toggle = (id: string) => {
+    haptics.selection();
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -148,6 +150,7 @@ function Builder({
 
   const save = () => {
     if (count === 0) return;
+    haptics.success();
     savePlan(selected, template?.id ?? null);
     onSaved();
   };
@@ -174,7 +177,10 @@ function Builder({
             <Pressable
               accessibilityRole="button"
               hitSlop={8}
-              onPress={() => setSelected(allSelected ? new Set() : new Set(allTopics.map((topic) => topic.id)))}>
+              onPress={() => {
+                haptics.selection();
+                setSelected(allSelected ? new Set() : new Set(allTopics.map((topic) => topic.id)));
+              }}>
               <Text style={[appFont(16, 'semibold'), { color: c.accentText }]}>{t(allSelected ? 'plan.deselectAll' : 'plan.selectAll')}</Text>
             </Pressable>
           </View>
@@ -247,6 +253,7 @@ function Builder({
                     accessibilityRole="button"
                     hitSlop={8}
                     onPress={() => {
+                      haptics.selection();
                       const next = new Set(selected);
                       ids.forEach((id) => (allChosen ? next.delete(id) : next.add(id)));
                       setSelected(next);
@@ -297,7 +304,10 @@ function TemplateCard({ template, isSelected, onPress }: { template: PlanTemplat
     <PressableScale
       accessibilityRole="radio"
       accessibilityState={{ checked: isSelected }}
-      onPress={onPress}
+      onPress={() => {
+        haptics.selection();
+        onPress();
+      }}
       style={[
         styles.templateCard,
         isSelected
@@ -337,7 +347,10 @@ function Chip({ title, isSelected, onPress }: { title: string; isSelected: boole
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
-      onPress={onPress}
+      onPress={() => {
+        haptics.selection();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.chip,
         { backgroundColor: isSelected ? c.accent : c.chipFill, borderColor: isSelected ? c.accent : c.border, opacity: pressed ? 0.8 : 1 },
@@ -400,7 +413,12 @@ function Overview({ onEdit }: { onEdit: () => void }) {
   const markMenu = (topic: TopicEntry, done: boolean) =>
     Alert.alert(topic.title[lang], undefined, [
       { text: t('plan.cancel'), style: 'cancel' },
-      { text: t(done ? 'plan.markOpen' : 'plan.markDone'), onPress: () => setTopicCompleted(topic.id, !done) },
+      { text: t(done ? 'plan.markOpen' : 'plan.markDone'), onPress: () => {
+          if (done) haptics.light();
+          else haptics.success();
+          setTopicCompleted(topic.id, !done);
+        },
+      },
     ]);
 
   return (

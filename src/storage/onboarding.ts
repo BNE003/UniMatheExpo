@@ -1,18 +1,26 @@
 /**
- * Zustand des Onboardings (OnboardingManager.swift, UserDefaults-Schlüssel ExamSelection/MiniDiagnosis).
- * Das Onboarding erscheint nur, solange es nicht abgeschlossen wurde – also beim ersten Öffnen.
- * Wer es mittendrin verlässt, landet beim nächsten Start wieder auf dem zuletzt gezeigten Schritt.
+ * Zustand und Antworten des Onboardings (OnboardingManager.swift, OnboardingProfileKey).
+ * Das Onboarding erscheint, solange es nicht abgeschlossen wurde – also beim ersten Öffnen oder
+ * nach „Onboarding zurücksetzen“ in den Einstellungen. Wer es mittendrin verlässt, landet beim
+ * nächsten Start wieder auf dem zuletzt gezeigten Schritt.
  */
 import Storage from 'expo-sqlite/kv-store';
+
+import { RECOMMENDED_MINUTES, decodeHurdles, encodeHurdles, isGoal, isTiming, type ExamTiming, type Goal, type Hurdle } from '@/features/onboarding/profile';
 
 const KEYS = {
   flowState: 'onboarding.flowState',
   currentScreen: 'onboarding.currentScreen',
+  /** Wird auch vom Klausuren-Tab gelesen (z. B. "mathematik_1", "statistik"). */
   examKey: 'onboarding.examKey',
-  /** Nur noch zum Aufräumen alter Installationen (früherer Lernplan) */
+  timing: 'onboarding.timing',
+  fitness: 'onboarding.fitness',
+  hurdles: 'onboarding.hurdles',
+  goal: 'onboarding.goal',
+  dailyMinutes: 'onboarding.dailyMinutes',
+  /** Nur noch zum Aufräumen alter Installationen (früheres Onboarding und früherer Lernplan) */
   examDate: 'onboarding.examDate',
   diagnosis: 'onboarding.diagnosis',
-  /** Nur noch zum Aufräumen alter Installationen (früherer Lernplan) */
   planStart: 'plan.startDay',
 } as const;
 
@@ -45,9 +53,16 @@ export const isOnboardingComplete = () => flowState() === 'completed';
 export function completeOnboarding() {
   write(KEYS.flowState, 'completed');
   write(KEYS.currentScreen, null);
-  // Reste des früheren Lernplans entfernen
+  // Reste früherer Versionen entfernen
   write(KEYS.examDate, null);
+  write(KEYS.diagnosis, null);
   write(KEYS.planStart, null);
+}
+
+/** Onboarding beim nächsten Anzeigen wieder ab dem ersten Schritt zeigen (resetOnboarding). */
+export function resetOnboarding() {
+  write(KEYS.flowState, 'notStarted');
+  write(KEYS.currentScreen, null);
 }
 
 /** Zuletzt gezeigter Schritt (nur während eines laufenden Onboardings). */
@@ -58,16 +73,41 @@ export function saveOnboardingScreen(screen: string) {
   write(KEYS.currentScreen, screen);
 }
 
-export const loadExamKey = () => read(KEYS.examKey);
-export const saveExamKey = (key: string) => write(KEYS.examKey, key);
+// ---------------------------------------------------------------------------
+// Antworten
 
-
-export function loadDiagnosis(): string[] {
-  try {
-    const parsed = JSON.parse(read(KEYS.diagnosis) ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
+export interface OnboardingAnswers {
+  examKey: string | null;
+  timing: ExamTiming | null;
+  /** Regler 0…1 */
+  fitness: number;
+  hurdles: Hurdle[];
+  goal: Goal | null;
+  dailyMinutes: number;
 }
-export const saveDiagnosis = (ids: string[]) => write(KEYS.diagnosis, JSON.stringify(ids));
+
+export function loadAnswers(): OnboardingAnswers {
+  const timing = read(KEYS.timing);
+  const goal = read(KEYS.goal);
+  const fitness = Number(read(KEYS.fitness));
+  const minutes = Number(read(KEYS.dailyMinutes));
+  return {
+    examKey: read(KEYS.examKey),
+    timing: isTiming(timing) ? timing : null,
+    fitness: read(KEYS.fitness) !== null && Number.isFinite(fitness) ? Math.min(1, Math.max(0, fitness)) : 0.5,
+    hurdles: decodeHurdles(read(KEYS.hurdles)),
+    goal: isGoal(goal) ? goal : null,
+    dailyMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : RECOMMENDED_MINUTES,
+  };
+}
+
+export function saveAnswers(answers: OnboardingAnswers) {
+  write(KEYS.examKey, answers.examKey);
+  write(KEYS.timing, answers.timing);
+  write(KEYS.fitness, String(answers.fitness));
+  write(KEYS.hurdles, encodeHurdles(answers.hurdles));
+  write(KEYS.goal, answers.goal);
+  write(KEYS.dailyMinutes, String(answers.dailyMinutes));
+}
+
+export const loadExamKey = () => read(KEYS.examKey);

@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui';
 import type { IconName } from '@/content/icons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont, withAlpha } from '@/theme/tokens';
+import { haptics } from '@/features/haptics';
 
 const BAR_HEIGHT = 64;
 const SIDE = 20;
@@ -109,7 +110,9 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
               android_ripple={Platform.OS === 'android' ? { color: withAlpha(colors.accent, 0.12), borderless: true, radius: 36 } : undefined}
               onPress={() => {
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                if (focused || event.defaultPrevented) return;
+                haptics.selection();
+                navigateToTab(route.key);
               }}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               style={styles.item}>

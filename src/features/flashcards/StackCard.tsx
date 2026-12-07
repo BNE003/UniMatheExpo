@@ -15,6 +15,7 @@ import { useLang, useT } from '@/i18n';
 import { dueCounts, flashcardTopicIds, nextStackDueDate, stackCards, stateFor, useFlashcardStore } from '@/storage/flashcards';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont, serifItalic } from '@/theme/tokens';
+import { haptics } from '@/features/haptics';
 
 /** Jede Minute neu berechnen, damit Lernkarten und der neue Lerntag (4 Uhr) ohne Neustart erscheinen. */
 export function useMinuteClock() {
@@ -97,7 +98,10 @@ export function StackCard() {
                     {chip(counts.review, t('cards.phase.review'))}
                   </View>
                   <View style={styles.top14}>
-                    <HomeActionButton title={t('cards.startReview')} onPress={() => router.push('/flashcards/review')} />
+                    <HomeActionButton title={t('cards.startReview')} onPress={() => {
+                      haptics.medium();
+                      router.push('/flashcards/review');
+                    }} />
                   </View>
                 </>
               ) : (

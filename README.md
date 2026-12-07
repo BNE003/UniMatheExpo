@@ -11,14 +11,15 @@ Meilensteine M0/M1 (Start) und Teile von M2/M3 sind umgesetzt:
 - Design-Tokens und Inter-Schrift wie iOS (`src/theme`); neues Design der iOS-App mit Rasterpapier-Kopf, gelben Aktionsknöpfen und blauen Karten (`src/components/home.tsx`, `src/theme/homeStyle.ts`)
 - Offline-Formelrenderer mit MathJax 3.2.2 (`assets/math/renderer.html`, siehe [ADR 0001](docs/adr/0001-math-rendering.md))
 - Alle 121 erklärenden Grafiken der iOS-App als Animationen (`src/visuals`, Bildunterschriften DE/EN)
-- Onboarding beim ersten Öffnen wie in iOS (`src/features/onboarding`); statt Gratis-Test und Kaufseite ein Schritt „100 % kostenlos, keine Werbung“
+- Onboarding beim ersten Öffnen wie in iOS: zwölf Schritte (Fach, Klausurtermin, Fitness, Hürden, Ziel, Lernzeit, Themen, Plan wird erstellt, Planübersicht) auf blauem Karoraster (`src/features/onboarding`); statt Kaufseite startet „Plan starten“ direkt den Lernplan. In den Einstellungen lässt sich das Onboarding zurücksetzen
 - Screens: Kursliste → Themenraster → Themenseite → Lektion (Schritt für Schritt, Kapitelübersicht) und Zusammenfassung
 - Probeklausuren (24, DE/EN): Einführung mit Notenschlüssel, Timer, schrittweise Lösungen, ohne Kauf (`src/app/exam`, `src/domain/exam.ts`)
 - Karteikarten: 739 Karten in 48 Themen-Stapeln (DE/EN), eigener Stapel mit täglicher Abfrage nach Anki-SM-2 wie in iOS (Lernschritte, Unschärfe, Lerntag ab 4 Uhr, Tageslimits, Rückgängig) und freie Runden je Thema (`src/app/flashcards`, `src/domain/flashcards.ts`, `src/storage/flashcards.ts`).
 - Lernplan wie in iOS: Vorlagen Mathe 1 / Mathe 2 oder eigene Themenauswahl, Fortschritt und nächstes Thema auf der Startseite; ein Thema gilt nach dem letzten Lektionsschritt als erledigt, Plan auch aus dem Onboarding-Fach (`src/app/plan.tsx`, `src/domain/learningPlan.ts`, `src/storage/learningPlan.ts`)
+- Haptisches Feedback an denselben Stellen wie in iOS (Auswahl, Karteikarten aufdecken und bewerten, Runde/Klausur starten, Erfolge, Tab-Wechsel); auf Android über die Haptik-Engine des Geräts, in den Einstellungen abschaltbar (`src/features/haptics`)
 - Matrixrechner: Gauß/Gauß-Jordan mit Schritten und LGS-Lösung, Multiplikation, Determinante, unbegrenzt nutzbar (`src/app/(tabs)/tools.tsx`, `src/domain/matrix.ts`)
 - Übungen: alle 1.360 Aufgaben pro Sprache nach Schwierigkeit, mit schrittweisen Lösungen (`src/app/exercises`, `src/app/exercise`)
-- Noch offen: automatische Antwortprüfung (M4), Lernfortschritt (M5). Die Einstellungen enthalten Sprache, Darstellung, Support, Feedback, Bewerten und Rechtliches (ohne Pro-Version).
+- Noch offen: automatische Antwortprüfung (M4), Lernfortschritt (M5). Die Einstellungen enthalten Sprache, Darstellung, Haptik, Support, Feedback, Bewerten und Rechtliches (ohne Pro-Version).
 
 ## Einrichtung
 

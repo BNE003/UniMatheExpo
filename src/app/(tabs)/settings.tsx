@@ -1,11 +1,11 @@
 /**
- * Einstellungen (SettingsView.swift): Kopf mit Rasterpapier, „App anpassen“ (Sprache, Darstellung) und
+ * Einstellungen (SettingsView.swift): Kopf mit Rasterpapier, „App anpassen“ (Sprache, Darstellung, Haptik) und
  * „Rund um UniMathe“ (Support, Feedback, Bewerten, Rechtliches) als Karten.
  * Ohne „Pro Version“ – auf Android ist alles kostenlos.
  */
 import Constants from 'expo-constants';
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTabBarInset } from '@/components/FloatingTabBar';
@@ -15,6 +15,8 @@ import { appName, copyrightOwner, links } from '@/config/links';
 import { icons, type IconName } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { Lang } from '@/content/types';
+import { haptics, setHapticsEnabled, useHapticsEnabled } from '@/features/haptics';
+import { useRestartOnboarding } from '@/features/onboarding/control';
 import { openWebPage, rateApp } from '@/features/settings/actions';
 import { useLang, useSetLang, useT } from '@/i18n';
 import { useHomeColors } from '@/theme/homeStyle';
@@ -76,6 +78,35 @@ function ChoiceRow<T extends string>({
   );
 }
 
+/** Zeile mit Schalter (Haptik). */
+function SwitchRow({ icon, title, value, onChange }: { icon: IconName; title: string; value: boolean; onChange: (value: boolean) => void }) {
+  const c = useHomeColors();
+  return (
+    <View style={styles.switchRow}>
+      <RowLabel icon={icon} title={title} />
+      <Switch
+        accessibilityLabel={title}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: c.border, true: c.accent }}
+        thumbColor="#FFFFFF"
+        ios_backgroundColor={c.border}
+      />
+    </View>
+  );
+}
+
+/** Haptik umschalten; beim Einschalten bestätigt ein Tick, beim Ausschalten der letzte. */
+function changeHaptics(on: boolean) {
+  if (on) {
+    setHapticsEnabled(true);
+    haptics.toggle(true);
+  } else {
+    haptics.toggle(false);
+    setHapticsEnabled(false);
+  }
+}
+
 /** Zeile mit Pfeil (SettingsView.actionRow). */
 function ActionRow({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
   const c = useHomeColors();
@@ -133,6 +164,13 @@ export default function SettingsScreen() {
   const tabBarInset = useTabBarInset();
   const { width } = useWindowDimensions();
   const [legalOpen, setLegalOpen] = useState(false);
+  const restartOnboarding = useRestartOnboarding();
+  const hapticsEnabled = useHapticsEnabled();
+  const confirmResetOnboarding = () =>
+    Alert.alert(t('settings.resetOnboardingTitle'), t('settings.resetOnboardingMessage'), [
+      { text: t('settings.cancel'), style: 'cancel' },
+      { text: t('settings.resetOnboardingConfirm'), onPress: restartOnboarding },
+    ]);
 
   const languages: { value: Lang; label: string }[] = [
     { value: 'de', label: 'Deutsch' },
@@ -167,6 +205,8 @@ export default function SettingsScreen() {
               value={preference}
               onChange={setPreference}
             />
+            <Divider />
+            <SwitchRow icon={icons.haptics} title={t('settings.haptics')} value={hapticsEnabled} onChange={changeHaptics} />
           </Section>
 
           <Section title={t('settings.about')}>
@@ -177,6 +217,8 @@ export default function SettingsScreen() {
             <ActionRow icon={icons.star} title={t('settings.rate')} onPress={rateApp} />
             <Divider />
             <ActionRow icon={icons.legal} title={t('settings.legal')} onPress={() => setLegalOpen(true)} />
+            <Divider />
+            <ActionRow icon={icons.restart} title={t('settings.resetOnboarding')} onPress={confirmResetOnboarding} />
           </Section>
 
           <View style={styles.footer}>
@@ -207,6 +249,7 @@ const styles = StyleSheet.create({
   rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   choiceRow: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   segments: { marginLeft: 44 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 14, paddingVertical: 10, minHeight: 56 },
   actionRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 18, paddingVertical: 12, minHeight: 56 },
   footer: { alignItems: 'center', gap: 4, paddingTop: 4 },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },

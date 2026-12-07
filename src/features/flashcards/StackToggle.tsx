@@ -7,6 +7,7 @@ import { useT } from '@/i18n';
 import { toggleStack } from '@/storage/flashcards';
 import { useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont } from '@/theme/tokens';
+import { haptics } from '@/features/haptics';
 
 export function StackToggle({ topicId, title, inStack }: { topicId: string; title: string; inStack: boolean }) {
   const c = useHomeColors();
@@ -18,7 +19,10 @@ export function StackToggle({ topicId, title, inStack }: { topicId: string; titl
       accessibilityRole="button"
       accessibilityLabel={t(inStack ? 'cards.removeA11y' : 'cards.addA11y', { topic: title })}
       hitSlop={6}
-      onPress={() => toggleStack(topicId)}
+      onPress={() => {
+        haptics.selection();
+        toggleStack(topicId);
+      }}
       style={({ pressed }) => [styles.toggle, { backgroundColor: inStack ? f.greenSoft : c.accent, opacity: pressed ? 0.75 : 1 }]}>
       <Icon name={inStack ? icons.check : icons.plus} size={12} color={color} />
       <Text style={[appFont(14, 'bold'), { color }]} numberOfLines={1}>

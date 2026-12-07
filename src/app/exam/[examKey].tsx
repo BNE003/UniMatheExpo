@@ -44,6 +44,7 @@ import { MathView } from '@/math/MathView';
 import { examDescriptionHtml, examStepBodyHtml } from '@/math/templates';
 import { useExamColors } from '@/theme/examStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
+import { haptics } from '@/features/haptics';
 
 type Phase = 'intro' | 'running' | 'finished';
 
@@ -87,6 +88,7 @@ export default function ExamScreen() {
         <ExamIntro
           exam={exam}
           onStart={() => {
+            haptics.medium();
             setEndsAt(Date.now() + exam.exam.duration * 60_000);
             setPhase('running');
           }}
@@ -237,6 +239,7 @@ function ExamPaper({
   };
 
   const toggleSolution = useCallback((index: number) => {
+    haptics.light();
     setOpenSolutions((prev) => {
       const next = new Set(prev);
       if (next.has(index)) next.delete(index);
@@ -257,6 +260,7 @@ function ExamPaper({
   }, []);
 
   const toggleSolved = useCallback((index: number) => {
+    haptics.light();
     setSolved((prev) => {
       const next = new Set(prev);
       if (next.has(index)) next.delete(index);

@@ -12,6 +12,7 @@ export type AppearancePreference = 'system' | 'light' | 'dark';
 const KEYS = {
   language: 'settings.language',
   appearance: 'settings.appearance',
+  haptics: 'settings.haptics',
   launchCount: 'review.launchCount',
   askedForReview: 'review.asked',
 } as const;
@@ -43,6 +44,10 @@ export function loadAppearance(): AppearancePreference {
   return value === 'light' || value === 'dark' ? value : 'system';
 }
 export const saveAppearance = (value: AppearancePreference) => write(KEYS.appearance, value);
+
+/** Haptisches Feedback ist standardmäßig an. */
+export const loadHapticsEnabled = () => read(KEYS.haptics) !== 'false';
+export const saveHapticsEnabled = (enabled: boolean) => write(KEYS.haptics, enabled ? 'true' : 'false');
 
 /**
  * SettingsModel.trackAppLaunch: zählt Starts und meldet ab dem 2. Start einmalig,
