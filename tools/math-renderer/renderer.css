@@ -295,6 +295,7 @@ mjx-container::-webkit-scrollbar-thumb, .math-block::-webkit-scrollbar-thumb {
 .x-text { flex: 1; min-width: 0; }
 .x-expl { margin: 0 0 10px 0; font-size: calc(16px * var(--font-scale)); color: var(--muted-text-color); }
 .x-expl.last { margin: 0; }
+.x-exam strong { font-weight: 700; color: var(--text-color); }
 .x-box {
   background: var(--surface-strong);
   border: 1px solid var(--border-color);

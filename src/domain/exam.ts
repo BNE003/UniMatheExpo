@@ -94,6 +94,33 @@ export function descriptionRows(text: string): DescriptionRow[] {
 }
 
 /**
+ * ExamHTML.bold: Markdown-Fettschrift `**…**` außerhalb von Formeln (`$…$`) wird zu `<strong>`.
+ * Bei unpaarigen Sternchen bleibt der Text unverändert.
+ */
+export function bold(text: string): string {
+  if (!text.includes('**')) return text;
+  let result = '';
+  let inMath = false;
+  let isBold = false;
+  let previous = '';
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '$' && previous !== '\\') {
+      inMath = !inMath;
+    } else if (!inMath && char === '*' && text[i + 1] === '*') {
+      result += isBold ? '</strong>' : '<strong>';
+      isBold = !isBold;
+      previous = '*';
+      i++;
+      continue;
+    }
+    result += char;
+    previous = char;
+  }
+  return isBold ? text : result;
+}
+
+/**
  * ExamHTML.splitTrailingFormula: Endet ein Lösungsschritt mit genau einer Formel ($…$), wird sie
  * abgesetzt im Kasten gezeigt; davor steht die Erklärung.
  */

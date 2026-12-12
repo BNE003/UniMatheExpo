@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ContentManifest, Exam } from '../src/content/types';
-import { descriptionRows, formatTime, gradingScale, parseSolutionStep, splitTrailingFormula } from '../src/domain/exam';
+import { bold, descriptionRows, formatTime, gradingScale, parseSolutionStep, splitTrailingFormula } from '../src/domain/exam';
 import { availableFilters, examCategory, examCourse, filterIncludes, initialSelection, parseFilter } from '../src/domain/examCatalog';
 
 test('Notenschlüssel wie iOS (100 Punkte)', () => {
@@ -21,9 +21,9 @@ test('Zeitformat', () => {
   assert.equal(formatTime(-3), '00:00');
 });
 
-test('Alle 24 Klausuren sind in DE und EN vorhanden und haben Lösungen', () => {
+test('Alle 32 Klausuren sind in DE und EN vorhanden und haben Lösungen', () => {
   const manifest: ContentManifest = JSON.parse(readFileSync(join(__dirname, '../assets/content/manifest.json'), 'utf8'));
-  assert.equal(manifest.exams.length, 24);
+  assert.equal(manifest.exams.length, 32);
   for (const entry of manifest.exams) {
     for (const lang of ['de', 'en']) {
       const exam: Exam = JSON.parse(readFileSync(join(__dirname, `../assets/content/${lang}/exams/${entry.key}.json`), 'utf8'));
@@ -50,6 +50,13 @@ test('Aufgabentext und Schlussformel', () => {
   ]);
   assert.deepEqual(splitTrailingFormula('Also gilt: $x = 2$.'), { explanation: 'Also gilt:', formula: 'x = 2' });
   assert.equal(splitTrailingFormula('Es gilt $x$ und $y$.'), null);
+});
+
+test('Fettschrift **…** außerhalb von Formeln (ExamHTML.bold)', () => {
+  assert.equal(bold('**Gegeben:** $x$'), '<strong>Gegeben:</strong> $x$');
+  assert.equal(bold('$a**b$ und **c**'), '$a**b$ und <strong>c</strong>');
+  assert.equal(bold('nur **offen'), 'nur **offen');
+  assert.equal(bold('ohne'), 'ohne');
 });
 
 test('Klausurfilter Mathe 1 / Mathe 2 / Themenbereiche', () => {

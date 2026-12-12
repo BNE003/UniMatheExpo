@@ -9,7 +9,7 @@
  * Die Vorlagen erzeugen nur den Inhalt; Stile und das Setzen der Formeln übernimmt der Renderer.
  */
 import type { Lang, LessonCheck, LessonStep } from '@/content/types';
-import { descriptionRows, splitTrailingFormula } from '@/domain/exam';
+import { bold, descriptionRows, splitTrailingFormula } from '@/domain/exam';
 import { bulletTerm, textBlocks } from '@/domain/lesson';
 
 export function escapeHtml(text: string): string {
@@ -142,8 +142,8 @@ export function examDescriptionHtml(description: string): string {
   const rows = descriptionRows(description)
     .map((row) =>
       row.kind === 'sub'
-        ? `<div class="x-sub"><span class="x-badge">${row.letter}</span><div class="x-text">${row.text}</div></div>`
-        : `<p class="x-intro">${row.text}</p>`,
+        ? `<div class="x-sub"><span class="x-badge">${row.letter}</span><div class="x-text">${bold(row.text)}</div></div>`
+        : `<p class="x-intro">${bold(row.text)}</p>`,
     )
     .join('');
   return `<div class="x-exam">${rows}</div>`;
@@ -153,10 +153,10 @@ export function examDescriptionHtml(description: string): string {
 export function examStepBodyHtml(body: string): string {
   const split = splitTrailingFormula(body);
   if (split) {
-    const explanation = split.explanation ? `<p class="x-expl">${lineBreaks(split.explanation)}</p>` : '';
+    const explanation = split.explanation ? `<p class="x-expl">${lineBreaks(bold(split.explanation))}</p>` : '';
     return `<div class="x-exam">${explanation}<div class="x-box">$$${split.formula}$$</div></div>`;
   }
-  return `<div class="x-exam"><p class="x-expl last">${lineBreaks(body)}</p></div>`;
+  return `<div class="x-exam"><p class="x-expl last">${lineBreaks(bold(body))}</p></div>`;
 }
 
 /** Aufgabentext/Lösungsschritt (ExerciseDetailView: addHtmlLineBreaks). */
