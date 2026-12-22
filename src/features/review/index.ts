@@ -7,11 +7,13 @@ import * as StoreReview from 'expo-store-review';
 import { AppState } from 'react-native';
 
 import { shouldAskForReview, videoMoment, type ReviewMoment } from '@/domain/reviewPrompt';
+import { nativeReviewAllowed } from '@/features/memeReview';
 import { addWatchedVideo, loadReviewState, recordReviewAttempt } from '@/storage/review';
 
 export { registerLaunch } from '@/storage/review';
 
-const canAsk = (moment: ReviewMoment) => shouldAskForReview(moment, loadReviewState(), Date.now());
+/** Auf Android kommt während der Kampagne zuerst die Meme-Karte (config/memeReview.ts). */
+const canAsk = (moment: ReviewMoment) => nativeReviewAllowed() && shouldAskForReview(moment, loadReviewState(), Date.now());
 
 /** Fragt nach einer Bewertung, sofern der Moment und der Abstand zur letzten Anfrage passen. */
 export function requestReview(moment: ReviewMoment, delaySeconds = 0.6) {

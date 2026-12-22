@@ -40,6 +40,7 @@ import {
   type RowOperation,
 } from '@/domain/matrix';
 import { AugmentedInput, AugmentedResult, MatrixInput, MatrixResult } from '@/features/calculator/MatrixGrids';
+import { recordLearningActivity } from '@/features/memeReview';
 import type { Lang } from '@/content/types';
 import { useLang, useT } from '@/i18n';
 import { MathView } from '@/math/MathView';
@@ -103,7 +104,9 @@ export default function ToolsScreen() {
   const validate = (fields: { label: string; value: string }[]) => {
     const found = check(fields);
     setErrors(found.length ? found : null);
-    return found.length === 0;
+    if (found.length > 0) return false;
+    recordLearningActivity(); // Alle drei Werkzeuge rechnen direkt danach.
+    return true;
   };
 
   // updateMatrixSize: alle Eingaben und Ergebnisse zurücksetzen

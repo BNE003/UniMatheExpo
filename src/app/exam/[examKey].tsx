@@ -46,6 +46,7 @@ import { useExamColors } from '@/theme/examStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 import { haptics } from '@/features/haptics';
 import { examEarnsReview } from '@/domain/reviewPrompt';
+import { recordLearningActivity } from '@/features/memeReview';
 import { requestReview } from '@/features/review';
 
 type Phase = 'intro' | 'running' | 'finished';
@@ -78,9 +79,11 @@ export default function ExamScreen() {
   // Wer den Großteil der Klausur gelöst hat, hat gerade ein Erfolgserlebnis (ExamDetailView.endExam).
   useEffect(() => {
     if (phase !== 'finished') return;
+    // Sofort wieder abgebrochene Klausuren zählen nicht als Lernaktivität.
+    if (solvedCount.current > 0 || Date.now() >= endsAt) recordLearningActivity();
     router.back();
     if (exam && examEarnsReview(exam.exercises.length, solvedCount.current)) requestReview('examFinished', 0.8);
-  }, [phase, exam]);
+  }, [phase, exam, endsAt]);
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>

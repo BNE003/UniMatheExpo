@@ -22,6 +22,7 @@ import { phaseColors, useFlashcardColors, useHomeColors } from '@/theme/homeStyl
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 import { haptics, useSuccessHaptic } from '@/features/haptics';
 import { reviewSessionEarnsReview } from '@/domain/reviewPrompt';
+import { recordLearningActivity } from '@/features/memeReview';
 import { requestReview } from '@/features/review';
 
 export default function FlashcardReviewScreen() {
@@ -35,6 +36,7 @@ export default function FlashcardReviewScreen() {
   // Zeitpunkt für die Beschriftungen; wird beim Aufdecken neu gesetzt.
   const [now, setNow] = useState(Date.now);
   useSuccessHaptic(session.isFinished, () => {
+    recordLearningActivity();
     if (reviewSessionEarnsReview(session.total)) requestReview('flashcardsCompleted');
   });
   const reveal = () => {

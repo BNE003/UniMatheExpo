@@ -141,6 +141,9 @@ const de = {
   'settings.resetOnboardingTitle': 'Onboarding zurücksetzen?',
   'settings.resetOnboardingMessage': 'Das Onboarding startet sofort neu. Dein Lernfortschritt und deine Karteikarten bleiben erhalten.',
   'settings.resetOnboardingConfirm': 'Zurücksetzen',
+  // Meme-Bewertungskarte (nur Android). Französisch, sobald die App es unterstützt: „Moi qui essaie d'obtenir des avis sur mon appli :“ / „Laisser un avis“
+  'memeReview.title': 'Ich, wie ich versuche, an Bewertungen zu kommen:',
+  'memeReview.rate': 'Bewertung abgeben',
   'settings.systemShort': 'System',
   'settings.lightShort': 'Hell',
   'settings.darkShort': 'Dunkel',
@@ -426,6 +429,8 @@ const en: Record<UiKey, string> = {
   'settings.resetOnboardingTitle': 'Reset onboarding?',
   'settings.resetOnboardingMessage': 'The onboarding starts again right away. Your progress and flashcards are kept.',
   'settings.resetOnboardingConfirm': 'Reset',
+  'memeReview.title': 'Me trying to get app reviews:',
+  'memeReview.rate': 'Leave a review',
   'settings.systemShort': 'System',
   'settings.lightShort': 'Light',
   'settings.darkShort': 'Dark',

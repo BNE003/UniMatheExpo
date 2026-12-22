@@ -23,6 +23,7 @@ import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
 import { videoCountsAsWatched } from '@/domain/reviewPrompt';
 import { useVideoCaptureProtection } from '@/features/lesson/useVideoCaptureProtection';
+import { recordLearningActivity } from '@/features/memeReview';
 import { videoWatched } from '@/features/review';
 import { VideoWatermark } from '@/features/lesson/VideoWatermark';
 import { useT } from '@/i18n';
@@ -57,6 +58,7 @@ export default function VideoScreen() {
     recordPlayback(player.duration);
     const watched = videoCountsAsWatched(watchedSeconds.current.size, player.duration);
     if (router.canGoBack()) router.back();
+    if (watched) recordLearningActivity();
     if (watched && url) videoWatched(url);
   });
 

@@ -16,6 +16,7 @@ import { icons, type IconName } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { Lang } from '@/content/types';
 import { haptics, setHapticsEnabled, useHapticsEnabled } from '@/features/haptics';
+import { previewMemeReview, resetMemeReview } from '@/features/memeReview';
 import { useRestartOnboarding } from '@/features/onboarding/control';
 import { openWebPage, rateApp } from '@/features/settings/actions';
 import { useLang, useSetLang, useT } from '@/i18n';
@@ -220,6 +221,22 @@ export default function SettingsScreen() {
             <Divider />
             <ActionRow icon={icons.restart} title={t('settings.resetOnboarding')} onPress={confirmResetOnboarding} />
           </Section>
+
+          {/* Nur zum Testen; im Production Build nicht enthalten */}
+          {__DEV__ && (
+            <Section title="Entwicklung">
+              <ActionRow icon={icons.star} title="Meme-Karte testen" onPress={previewMemeReview} />
+              <Divider />
+              <ActionRow
+                icon={icons.restart}
+                title="Meme-Karten-Status zurücksetzen"
+                onPress={() => {
+                  resetMemeReview();
+                  Alert.alert('Meme-Karte zurückgesetzt', 'Sie erscheint nach der nächsten Lernaktivität wieder.');
+                }}
+              />
+            </Section>
+          )}
 
           <View style={styles.footer}>
             <Text style={[appFont(20, 'bold'), { color: c.accentText }]}>{appName}</Text>

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { MemeReviewLayer } from '@/features/memeReview/MemeReviewLayer';
 import { OnboardingRestartContext } from '@/features/onboarding/control';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
 import { registerLaunch } from '@/features/review';
@@ -46,37 +47,39 @@ function RootStack() {
   return (
     <OnboardingRestartContext.Provider value={restartOnboarding}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: fontFamilies.semibold },
-          contentStyle: { backgroundColor: colors.background },
-          // Androids eigener Seitenübergang (Material, ab Android 13 wie die Systemeinstellungen)
-          animation: 'default',
-          // Nur der Pfeil, kein Titel der vorherigen Seite (sonst erscheint „(tabs)“)
-          headerBackButtonDisplayMode: 'minimal',
-        }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        {/* Kurs- und Themenseite mit eigenem Kopf (Rasterpapier, Zurück-Kapsel) wie iOS */}
-        <Stack.Screen name="course/[courseId]" options={{ headerShown: false }} />
-        <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
-        {/* Karteikarten: Stapelansicht, Abfrage und Lernrunde (Vollbild wie fullScreenCover) */}
-        <Stack.Screen name="flashcards/[topicId]" options={{ headerShown: false }} />
-        <Stack.Screen name="flashcards/review" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
-        <Stack.Screen name="flashcards/round/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
-        {/* Lernplan: Themenauswahl und Übersicht mit eigenem Kopf (LearningPlanView) */}
-        <Stack.Screen name="plan" options={{ headerShown: false }} />
-        <Stack.Screen name="summary/[topicId]" />
-        <Stack.Screen name="exam/[examKey]" />
-        <Stack.Screen name="exercises/[topicId]" />
-        <Stack.Screen name="exercise/[topicId]/[exerciseId]" />
-        {/* Lektion als Vollbild ohne Kopf- und Tab-Leiste (InteractiveLearningView) */}
-        <Stack.Screen name="lesson/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
-        {/* Lernvideo im Vollbild quer (dreht selbst, siehe src/app/video.tsx) */}
-        <Stack.Screen name="video" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
-      </Stack>
+      <MemeReviewLayer>
+        <Stack
+          screenOptions={{
+            headerShadowVisible: false,
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontFamily: fontFamilies.semibold },
+            contentStyle: { backgroundColor: colors.background },
+            // Androids eigener Seitenübergang (Material, ab Android 13 wie die Systemeinstellungen)
+            animation: 'default',
+            // Nur der Pfeil, kein Titel der vorherigen Seite (sonst erscheint „(tabs)“)
+            headerBackButtonDisplayMode: 'minimal',
+          }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          {/* Kurs- und Themenseite mit eigenem Kopf (Rasterpapier, Zurück-Kapsel) wie iOS */}
+          <Stack.Screen name="course/[courseId]" options={{ headerShown: false }} />
+          <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
+          {/* Karteikarten: Stapelansicht, Abfrage und Lernrunde (Vollbild wie fullScreenCover) */}
+          <Stack.Screen name="flashcards/[topicId]" options={{ headerShown: false }} />
+          <Stack.Screen name="flashcards/review" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+          <Stack.Screen name="flashcards/round/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+          {/* Lernplan: Themenauswahl und Übersicht mit eigenem Kopf (LearningPlanView) */}
+          <Stack.Screen name="plan" options={{ headerShown: false }} />
+          <Stack.Screen name="summary/[topicId]" />
+          <Stack.Screen name="exam/[examKey]" />
+          <Stack.Screen name="exercises/[topicId]" />
+          <Stack.Screen name="exercise/[topicId]/[exerciseId]" />
+          {/* Lektion als Vollbild ohne Kopf- und Tab-Leiste (InteractiveLearningView) */}
+          <Stack.Screen name="lesson/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+          {/* Lernvideo im Vollbild quer (dreht selbst, siehe src/app/video.tsx) */}
+          <Stack.Screen name="video" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
+        </Stack>
+      </MemeReviewLayer>
     </OnboardingRestartContext.Provider>
   );
 }

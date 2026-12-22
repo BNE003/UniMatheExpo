@@ -23,6 +23,7 @@ import { useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont } from '@/theme/tokens';
 import { haptics, useSuccessHaptic } from '@/features/haptics';
 import { roundEarnsReview } from '@/domain/reviewPrompt';
+import { recordLearningActivity } from '@/features/memeReview';
 import { requestReview } from '@/features/review';
 
 export default function FlashcardRoundScreen() {
@@ -39,6 +40,7 @@ export default function FlashcardRoundScreen() {
 
   // Nur nach einer gelungenen Runde nach einer Bewertung fragen, nicht nach einem Frust-Erlebnis.
   useSuccessHaptic(session.isFinished, () => {
+    recordLearningActivity();
     if (roundEarnsReview(session.total, session.knownCount)) requestReview('flashcardsCompleted', 1.0);
   });
 
