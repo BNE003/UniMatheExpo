@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { startAccessChecks } from '@/features/access';
 import { MemeReviewLayer } from '@/features/memeReview/MemeReviewLayer';
 import { OnboardingRestartContext } from '@/features/onboarding/control';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
@@ -36,6 +37,8 @@ function RootStack() {
   useEffect(() => {
     registerLaunch();
   }, []);
+  // Zugang (Bestandsnutzer, Käufe) prüfen, auch bei jeder Rückkehr in die App.
+  useEffect(() => startAccessChecks(), []);
   // Onboarding beim ersten Öffnen (bis es abgeschlossen ist) und nach dem Zurücksetzen in den Einstellungen.
   const [onboardingDone, setOnboardingDone] = useState(isOnboardingComplete);
   const restartOnboarding = useCallback(() => {

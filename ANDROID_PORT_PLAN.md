@@ -337,6 +337,8 @@ Produkte (nur zur Dokumentation, `UniMathe/StoreKitManager.swift:7–9`): `unima
 
 ### 3.2 Umsetzung ohne Kaufstatus
 
+> **Nachtrag 22.12.2026:** Als Vorbereitung auf In-App-Käufe gibt es jetzt eine zentrale Zugangsprüfung (`src/config/monetization.ts`, `src/domain/access.ts`, `src/features/access`). Sie ist deaktiviert und sperrt nichts; der erste Punkt unten gilt insoweit nicht mehr.
+
 **[E]**
 - **Kein** `isPro`-Flag, **kein** `EntitlementProvider` mit Rückgabe `true`, kein toter Paywall-Code. Die Lernabläufe werden so gebaut, als hätte es nie eine Sperre gegeben. So entfällt das Risiko, dass ein vergessenes Flag Inhalte sperrt, und Google Play erkennt keine „Kauf-Funktionalität“.
 - Lektion (P1): `goToStep` ohne Grenze; Fortschrittsbalken und Kapitel-Sheet erlauben Sprünge in alle Kapitel.
