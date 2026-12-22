@@ -24,7 +24,6 @@ import { useLang, useT } from '@/i18n';
 import { cardsForTopic, flashcardTopicIds, useFlashcardStore } from '@/storage/flashcards';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont } from '@/theme/tokens';
-import { haptics } from '@/features/haptics';
 
 export default function CardsScreen() {
   const c = useHomeColors();
@@ -71,7 +70,6 @@ export default function CardsScreen() {
                     accessibilityRole="tab"
                     accessibilityState={{ selected }}
                     onPress={() => {
-                      if (!selected) haptics.selection();
                       setOnlyStack(stackOnly);
                     }}
                     style={[styles.filterButton, selected && { backgroundColor: c.accent }]}>

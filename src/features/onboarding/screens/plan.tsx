@@ -78,6 +78,24 @@ function Ghost({ digit, step, motion }: { digit: string; step: number; motion: S
   );
 }
 
+/**
+ * Tempo der vier Ladeschritte: ms je Prozent und Innehalten vor dem Haken. Bewusst ungleich, damit es
+ * nach echter Arbeit aussieht: Themen laden geht schnell, Aufgaben auswählen dauert am längsten.
+ */
+const STAGES = [
+  { tick: 22, pause: 250 },
+  { tick: 48, pause: 650 },
+  { tick: 27, pause: 320 },
+  { tick: 38, pause: 500 },
+] as const;
+const STAGE_SIZE = 100 / STAGES.length;
+
+/** Wartezeit bis zum nächsten Prozentwert; leicht schwankend (±40 %), damit der Ring nicht gleichförmig läuft. */
+function delayBefore(percent: number): number {
+  const { tick, pause } = STAGES[Math.ceil(percent / STAGE_SIZE) - 1];
+  return percent % STAGE_SIZE === 0 ? pause : tick * (0.6 + Math.random() * 0.8);
+}
+
 export function BuildingPlanScreen() {
   const { lang, answers, next, t } = useOnboarding();
   const subject = findSubject(answers.examKey);
@@ -97,20 +115,18 @@ export function BuildingPlanScreen() {
     advanceRef.current = advance;
   });
 
-  // 1 % alle 30 ms, an den Übergängen (25, 50, 75, 100) kurz innehalten; danach automatisch weiter.
+  // Jeder Schritt läuft in eigenem Tempo (STAGES) und hält vor seinem Haken kurz inne; danach automatisch weiter.
   useEffect(() => {
     let step = 0;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       step += 1;
       setProgress(step);
-      // Spürbarer Takt an jedem Viertel, am Ende „geschafft“ (OnboardingScreens.swift:1299–1302).
       if (step === 100) haptics.success();
-      else if (step % 25 === 0) haptics.selection();
-      if (step < 100) timer = setTimeout(tick, (step + 1) % 25 === 0 ? 420 : 30);
+      if (step < 100) timer = setTimeout(tick, delayBefore(step + 1));
       else timer = setTimeout(() => advanceRef.current(), 900);
     };
-    timer = setTimeout(tick, 30);
+    timer = setTimeout(tick, delayBefore(1));
     return () => clearTimeout(timer);
   }, []);
 

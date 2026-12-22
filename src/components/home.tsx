@@ -12,7 +12,6 @@ import { icons, topicIcon, type IconName } from '@/content/icons';
 import type { Lang } from '@/content/types';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, fontFamilies, serifItalic, withAlpha } from '@/theme/tokens';
-import { haptics } from '@/features/haptics';
 
 /** SVG-IDs dürfen keine Doppelpunkte enthalten (useId liefert „:r1:“). */
 function useSvgId(prefix: string) {
@@ -194,7 +193,6 @@ export function HomeSegmented<T extends string>({
             accessibilityLabel={`${label}: ${o.label}`}
             onPress={() => {
               if (selected) return;
-              haptics.selection();
               onChange(o.value);
             }}
             style={[styles.pickerItem, selected && { backgroundColor: c.card, borderColor: c.border, boxShadow: `0 1px 3px ${c.shadow}` }]}>

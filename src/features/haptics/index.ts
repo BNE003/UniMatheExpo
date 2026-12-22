@@ -5,6 +5,9 @@
  * Android: über die Haptik-Engine des Geräts (View.performHapticFeedback) statt über den Vibrationsmotor –
  * das fühlt sich knackiger an und hält sich an die Systemeinstellung „Haptisches Feedback“.
  * Neuere Konstanten (Android 11 / 14) fallen auf älteren Geräten auf passende ältere zurück.
+ *
+ * Sparsam einsetzen: Vibration nur, wenn etwas geschafft ist (Runde, Plan, Aufgabe), eine Klausur startet
+ * oder ein Regler einrastet – nicht beim Navigieren, Auswählen, Auf- und Zuklappen oder Karten beantworten.
  * In der App lässt sich die Haptik zusätzlich in den Einstellungen abschalten.
  */
 import * as Haptics from 'expo-haptics';
@@ -34,7 +37,7 @@ const subscribe = (listener: () => void) => {
 };
 export const useHapticsEnabled = () => useSyncExternalStore(subscribe, () => enabled);
 
-type Kind = 'selection' | 'light' | 'medium' | 'rigid' | 'success' | 'toggleOn' | 'toggleOff';
+type Kind = 'selection' | 'light' | 'medium' | 'success' | 'toggleOn' | 'toggleOff';
 
 function androidType(kind: Kind): Haptics.AndroidHaptics {
   const A = Haptics.AndroidHaptics;
@@ -45,8 +48,6 @@ function androidType(kind: Kind): Haptics.AndroidHaptics {
       return A.Context_Click;
     case 'medium':
       return A.Virtual_Key;
-    case 'rigid':
-      return pick(ANDROID_11, A.Reject, A.Long_Press);
     case 'success':
       return pick(ANDROID_11, A.Confirm, A.Virtual_Key);
     case 'toggleOn':
@@ -66,8 +67,6 @@ function iosFeedback(kind: Kind): Promise<void> {
       return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     case 'medium':
       return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    case 'rigid':
-      return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
     case 'success':
       return Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }
@@ -81,15 +80,13 @@ function play(kind: Kind) {
 }
 
 export const haptics = {
-  /** Auswahl geändert: Chips, Segmente, Tabs, Antworten im Onboarding (UISelectionFeedbackGenerator). */
+  /** Regler rastet auf einer neuen Stufe ein (UISelectionFeedbackGenerator). */
   selection: () => play('selection'),
-  /** Leichter Tipp: Lösung aufdecken, Zurück, Aufgabe abhaken (Impact .light). */
+  /** Klausuraufgabe als gelöst abgehakt (Impact .light). */
   light: () => play('light'),
-  /** Etwas Größeres beginnt: Runde, Wiederholung oder Klausur starten (Impact .medium). */
+  /** Klausur startet, die Zeit läuft (Impact .medium). */
   medium: () => play('medium'),
-  /** „Wusste ich nicht“ / „Nochmal“ (Impact .rigid). */
-  rigid: () => play('rigid'),
-  /** Geschafft: Runde beendet, Plan gespeichert (Notification .success). */
+  /** Geschafft: Runde beendet, Plan fertig oder gespeichert, Thema erledigt (Notification .success). */
   success: () => play('success'),
   /** Schalter an oder aus. */
   toggle: (on: boolean) => play(on ? 'toggleOn' : 'toggleOff'),

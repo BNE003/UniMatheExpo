@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
 import { FlashcardPrimaryButton } from '@/features/flashcards/FlashcardPrimaryButton';
-import { haptics } from '@/features/haptics';
 import { useT } from '@/i18n';
 import { useHomeColors } from '@/theme/homeStyle';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -83,7 +82,6 @@ function MemeReviewCard({ progress }: { progress: SharedValue<number> }) {
   const dismiss = (method: DismissMethod) => close(() => memeReviewDismissed(method));
   const rate = () =>
     close(() => {
-      haptics.light();
       void memeReviewClicked();
     });
 

@@ -21,7 +21,7 @@ import { useLang, useT } from '@/i18n';
 import { cardsForTopic } from '@/storage/flashcards';
 import { useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont } from '@/theme/tokens';
-import { haptics, useSuccessHaptic } from '@/features/haptics';
+import { useSuccessHaptic } from '@/features/haptics';
 import { roundEarnsReview } from '@/domain/reviewPrompt';
 import { recordLearningActivity } from '@/features/memeReview';
 import { requestReview } from '@/features/review';
@@ -46,22 +46,17 @@ export default function FlashcardRoundScreen() {
 
   const reveal = () => {
     if (revealed) return;
-    haptics.selection();
     setRevealed(true);
   };
   const answer = (knew: boolean) => {
-    if (knew) haptics.light();
-    else haptics.rigid();
     setRevealed(false);
     session.answer(knew);
   };
   const goBack = () => {
-    haptics.light();
     setRevealed(false);
     session.goBack();
   };
   const restart = (cards: typeof deck, shuffled: boolean) => {
-    haptics.medium();
     setRevealed(false);
     session.restart(cards, shuffled);
   };

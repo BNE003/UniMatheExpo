@@ -98,16 +98,3 @@ export function recordMemeReviewDismissed(now = Date.now()) {
   write(KEYS.dismissed, 'true');
   write(KEYS.closedAt, String(now));
 }
-
-/** Nur für die Entwicklung: Karte wieder als nie gezeigt behandeln. Die Nutzungszeit bleibt. */
-export function clearMemeReviewStatus() {
-  shownThisSession = false;
-  for (const key of Object.values(KEYS)) {
-    if (key === KEYS.activeSeconds) continue;
-    try {
-      Storage.removeItemSync(key);
-    } catch {
-      // siehe write
-    }
-  }
-}

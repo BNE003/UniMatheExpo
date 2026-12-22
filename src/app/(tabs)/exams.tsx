@@ -56,7 +56,6 @@ import {
 import { useExamColors } from '@/theme/examStyle';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont } from '@/theme/tokens';
-import { haptics } from '@/features/haptics';
 
 const KEYS = manifest.exams.map((e) => e.key);
 
@@ -74,7 +73,6 @@ function initialState(): { filter: ExamFilter; index: number } {
 }
 
 const openExam = (exam: ExamEntry) => {
-  haptics.light();
   router.push({ pathname: '/exam/[examKey]', params: { examKey: exam.key } });
 };
 
@@ -107,7 +105,6 @@ export default function ExamsScreen() {
   const position = Math.min(featuredIndex, Math.max(total - 1, 0));
   const stepFeatured = useCallback(
     (step: 1 | -1) => {
-      haptics.selection();
       setFeaturedIndex((i) => (Math.min(i, total - 1) + step + total) % total);
     },
     [total],
@@ -117,7 +114,6 @@ export default function ExamsScreen() {
   const more = showAllMore ? others : others.slice(0, 3);
 
   const selectFilter = (next: ExamFilter) => {
-    if (next !== filter) haptics.selection();
     setFilterState(next);
     saveExamFilter(next);
     setFeaturedIndex(0);

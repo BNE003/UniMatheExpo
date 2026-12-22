@@ -275,7 +275,6 @@ function ExamPaper({
   );
 
   const toggleSolution = useCallback((index: number) => {
-    haptics.light();
     markStepOpened(index, 0);
     setOpenSolutions((prev) => {
       const next = new Set(prev);
@@ -298,7 +297,6 @@ function ExamPaper({
   }, [markStepOpened]);
 
   const toggleSolved = useCallback((index: number) => {
-    haptics.light();
     setSolved((prev) => {
       const next = new Set(prev);
       if (next.has(index)) next.delete(index);
@@ -533,7 +531,10 @@ const ExerciseCard = memo(function ExerciseCard({
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: isSolved }}
-        onPress={() => onToggleSolved(index)}
+        onPress={() => {
+          if (!isSolved) haptics.light();
+          onToggleSolved(index);
+        }}
         style={[styles.solved, { borderTopColor: c.border, backgroundColor: isSolved ? c.successSoft : 'transparent' }]}>
         <Icon name={isSolved ? icons.finish : icons.circle} size={18} color={isSolved ? c.success : c.secondary} />
         <Text style={[appFont(15, 'semibold'), { color: isSolved ? c.success : c.secondary }]}>

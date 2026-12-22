@@ -19,7 +19,6 @@ import { TopicSymbol } from '@/components/home';
 import { Icon } from '@/components/ui';
 import { manifest } from '@/content/load';
 import { appFont } from '@/theme/tokens';
-import { haptics } from '@/features/haptics';
 
 import { Appear, Card, HighlightTitle, IconTile, Lead, NavyNote, OB, OnboardingPage, PrimaryButton, obIcon, useOnboarding } from '../kit';
 import { BRIDGE_COURSE_KEY, HURDLES, OTHER_SUBJECT_KEY, allTopics, findSubject, subjectExams, subjectTopics, type Hurdle, type OnboardingTopic } from '../profile';
@@ -245,12 +244,6 @@ export function TopicShowcaseScreen() {
   const topics = useMemo(() => allTopics(manifest.courses), []);
   const subjectTopicCount = subjectTopics(manifest.courses, subject.key).length;
   const examCount = isOther ? 0 : subjectExams(manifest.exams, subject.key).length;
-
-  // Das Häkchen „In der App“ springt nach 0,55 s herein – mit Erfolgs-Feedback.
-  useEffect(() => {
-    const timer = setTimeout(haptics.success, 550);
-    return () => clearTimeout(timer);
-  }, []);
 
   const rows = useMemo(() => {
     if (topics.length === 0) return [];

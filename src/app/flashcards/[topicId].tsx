@@ -29,7 +29,6 @@ import { useLang, useT } from '@/i18n';
 import { cardsForTopic, loadRoundShuffle, saveRoundShuffle, useFlashcardStore } from '@/storage/flashcards';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont } from '@/theme/tokens';
-import { haptics } from '@/features/haptics';
 
 export default function FlashcardDeckScreen() {
   const { topicId } = useLocalSearchParams<{ topicId: string }>();
@@ -51,7 +50,6 @@ export default function FlashcardDeckScreen() {
   const columns = width >= 700 ? 4 : 2;
 
   const toggleShuffle = () => {
-    haptics.selection();
     setShuffle((s) => {
       saveRoundShuffle(!s);
       return !s;
@@ -59,7 +57,6 @@ export default function FlashcardDeckScreen() {
   };
 
   const startRound = () => {
-    haptics.medium();
     router.push({ pathname: '/flashcards/round/[topicId]', params: { topicId, shuffle: shuffle ? '1' : '0' } });
   };
 

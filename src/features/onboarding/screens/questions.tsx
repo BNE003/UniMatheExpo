@@ -66,7 +66,6 @@ export function ExamSelectionScreen() {
               <PressCard
                 key={subject.key}
                 onPress={() => {
-                  haptics.selection();
                   update({ examKey: subject.key });
                 }}
                 fill={selected ? OB.yellow : '#FFFFFF'}
@@ -108,7 +107,6 @@ export function ExamTimingScreen() {
               subtitle={TIMINGS[timing].subtitle[lang]}
               selected={answers.timing === timing}
               onPress={() => {
-                haptics.selection();
                 update({ timing });
               }}
             />
@@ -261,7 +259,6 @@ export function HurdlesScreen() {
     const set = new Set(answers.hurdles);
     if (set.has(hurdle)) set.delete(hurdle);
     else set.add(hurdle);
-    haptics.selection();
     update({ hurdles: HURDLE_KEYS.filter((h) => set.has(h)) });
   };
   return (
@@ -306,7 +303,6 @@ export function GoalScreen() {
               subtitle={GOALS[goal].subtitle[lang]}
               selected={answers.goal === goal}
               onPress={() => {
-                haptics.selection();
                 update({ goal });
               }}
             />
@@ -337,7 +333,6 @@ export function DailyTimeScreen() {
               <PressCard
                 key={option.minutes}
                 onPress={() => {
-                  haptics.selection();
                   update({ dailyMinutes: option.minutes });
                 }}
                 fill={selected ? OB.yellow : '#FFFFFF'}

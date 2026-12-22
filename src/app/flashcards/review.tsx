@@ -20,7 +20,7 @@ import { useLang, useT } from '@/i18n';
 import { previewRating, stateFor } from '@/storage/flashcards';
 import { phaseColors, useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
-import { haptics, useSuccessHaptic } from '@/features/haptics';
+import { useSuccessHaptic } from '@/features/haptics';
 import { reviewSessionEarnsReview } from '@/domain/reviewPrompt';
 import { recordLearningActivity } from '@/features/memeReview';
 import { requestReview } from '@/features/review';
@@ -41,7 +41,6 @@ export default function FlashcardReviewScreen() {
   });
   const reveal = () => {
     if (revealed) return;
-    haptics.selection();
     setNow(Date.now());
     setRevealed(true);
   };
@@ -55,13 +54,10 @@ export default function FlashcardReviewScreen() {
   };
 
   const rate = (rating: CardRating) => {
-    if (rating === 'again') haptics.rigid();
-    else haptics.light();
     setRevealed(false);
     session.rate(rating);
   };
   const undo = () => {
-    haptics.light();
     setRevealed(false);
     session.undo();
   };

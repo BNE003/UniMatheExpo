@@ -22,7 +22,6 @@ import { MathView, type RenderInfo } from '@/math/MathView';
 import { flashcardAnswerHtml, flashcardQuestionHtml, type FlashcardHtmlColors } from '@/math/templates';
 import { useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont } from '@/theme/tokens';
-import { haptics } from '@/features/haptics';
 
 /** Spätestens dann zeigen, auch wenn eine Rückmeldung des Renderers ausbleibt */
 const FALLBACK_MS = 900;
@@ -133,7 +132,6 @@ export function FlashcardFace({
               style={styles.gap8}
               onAction={(action) => {
                 if (action !== 'explain') return;
-                haptics.selection();
                 setExplained(showExplanation ? null : card.id);
               }}
             />

@@ -2,11 +2,9 @@
  * 13 · „Und das Beste: 100 % kostenlos.“ – letzter Schritt des Onboardings an der Stelle der
  * iOS-Kaufseite: kein Preis, keine Werbung, kein Abo. „Plan starten“ beendet das Onboarding.
  */
-import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, withDelay, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 
-import { haptics } from '@/features/haptics';
 import { appFont, displayFont } from '@/theme/tokens';
 
 import { Appear, Card, Checkmark, HighlightTitle, IconTile, Lead, OB, OnboardingPage, PrimaryButton, useLayout, useOnboarding } from '../kit';
@@ -32,11 +30,6 @@ const stickerEntering: EntryExitAnimationFunction = () => {
 export function FreeScreen({ onStart }: { onStart: () => void }) {
   const { lang, t } = useOnboarding();
   const { compact } = useLayout();
-
-  useEffect(() => {
-    const id = setTimeout(haptics.success, STICKER_DELAY + 160);
-    return () => clearTimeout(id);
-  }, []);
 
   const points = [
     { icon: 'nosign', title: t('Keine Werbung', 'No ads'), detail: t('Nichts unterbricht dich beim Lernen.', 'Nothing interrupts your learning.') },
