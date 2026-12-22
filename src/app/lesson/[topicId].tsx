@@ -29,6 +29,9 @@ export default function LessonScreen() {
   const title = findTopic(topicId)?.topic.title[lang] ?? lesson?.topic ?? '';
   const chapters = useMemo(() => (lesson ? lessonChapters(lesson.steps) : []), [lesson]);
 
+  // Das erste Video einer Lektion ist nur die Einführung.
+  const introVideoId = useMemo(() => lesson?.steps.find((s) => s.video)?.video?.id, [lesson]);
+
   const [step, setStep] = useState(() => (lesson ? loadLessonStep(lang, topicId, lesson.steps.length) : 0));
   const [showProgress, setShowProgress] = useState(false);
   const [chaptersOpen, setChaptersOpen] = useState(false);
@@ -77,7 +80,7 @@ export default function LessonScreen() {
       />
       <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Bewusst ohne key: Die Formel-WebViews bleiben über alle Schritte geladen und bekommen nur neuen Inhalt */}
-        <StepContent step={lesson.steps[step]} stepNumber={step + 1} />
+        <StepContent step={lesson.steps[step]} stepNumber={step + 1} introVideoId={introVideoId} />
       </ScrollView>
       <LessonFooter
         currentStep={step}

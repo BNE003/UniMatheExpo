@@ -45,6 +45,8 @@ import { examDescriptionHtml, examStepBodyHtml } from '@/math/templates';
 import { useExamColors } from '@/theme/examStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 import { haptics } from '@/features/haptics';
+import { MEME_REVIEW_CONFIG } from '@/config/memeReview';
+import { examCountsAsActivity } from '@/domain/memeReview';
 import { examEarnsReview } from '@/domain/reviewPrompt';
 import { recordLearningActivity } from '@/features/memeReview';
 import { requestReview } from '@/features/review';
@@ -64,6 +66,11 @@ export default function ExamScreen() {
     solvedCount.current = count;
   }, []);
 
+  const solutionsViewed = useRef(0);
+  const onSolutionsViewed = useCallback((count: number) => {
+    solutionsViewed.current = count;
+  }, []);
+
   const confirmEnd = useCallback(() => {
     Alert.alert(t('exam.inProgress'), t('exam.confirmEnd'), [
       { text: t('exam.continue'), style: 'cancel' },
@@ -79,8 +86,8 @@ export default function ExamScreen() {
   // Wer den Großteil der Klausur gelöst hat, hat gerade ein Erfolgserlebnis (ExamDetailView.endExam).
   useEffect(() => {
     if (phase !== 'finished') return;
-    // Sofort wieder abgebrochene Klausuren zählen nicht als Lernaktivität.
-    if (solvedCount.current > 0 || Date.now() >= endsAt) recordLearningActivity();
+    const result = { solvedCount: solvedCount.current, solutionsViewed: solutionsViewed.current, timeUp: Date.now() >= endsAt };
+    if (examCountsAsActivity(MEME_REVIEW_CONFIG, result)) recordLearningActivity();
     router.back();
     if (exam && examEarnsReview(exam.exercises.length, solvedCount.current)) requestReview('examFinished', 0.8);
   }, [phase, exam, endsAt]);
@@ -106,7 +113,7 @@ export default function ExamScreen() {
           }}
         />
       ) : (
-        <ExamPaper exam={exam} endsAt={endsAt} onRequestEnd={confirmEnd} onElapsed={() => setPhase('finished')} onSolvedCount={onSolvedCount} />
+        <ExamPaper exam={exam} endsAt={endsAt} onRequestEnd={confirmEnd} onElapsed={() => setPhase('finished')} onSolvedCount={onSolvedCount} onSolutionsViewed={onSolutionsViewed} />
       )}
     </View>
   );
@@ -210,12 +217,15 @@ function ExamPaper({
   onRequestEnd,
   onElapsed,
   onSolvedCount,
+  onSolutionsViewed,
 }: {
   exam: Exam;
   endsAt: number;
   onRequestEnd: () => void;
   onElapsed: () => void;
   onSolvedCount: (count: number) => void;
+  /** Anzahl der Aufgaben, deren Lösungsschritte alle einmal aufgeklappt waren */
+  onSolutionsViewed: (count: number) => void;
 }) {
   const c = useExamColors();
   const t = useT();
@@ -253,8 +263,20 @@ function ExamPaper({
     scrollRef.current?.scrollTo({ y: Math.max(0, top - insets.top - 70), animated: true });
   };
 
+  // Einmal aufgeklappte Schritte je Aufgabe; Zuklappen nimmt nichts zurück.
+  const openedSteps = useRef(new Map<number, Set<number>>());
+  const markStepOpened = useCallback(
+    (index: number, step: number) => {
+      const steps = openedSteps.current.get(index) ?? new Set<number>();
+      openedSteps.current.set(index, steps.add(step));
+      onSolutionsViewed(exam.exercises.filter((e, i) => (openedSteps.current.get(i)?.size ?? 0) >= Math.max(1, e.solutionSteps.length)).length);
+    },
+    [exam, onSolutionsViewed],
+  );
+
   const toggleSolution = useCallback((index: number) => {
     haptics.light();
+    markStepOpened(index, 0);
     setOpenSolutions((prev) => {
       const next = new Set(prev);
       if (next.has(index)) next.delete(index);
@@ -263,16 +285,17 @@ function ExamPaper({
     });
     // Beim ersten Aufklappen ist Schritt 1 offen
     setExpandedSteps((prev) => (prev.has(index) ? prev : new Map(prev).set(index, new Set([0]))));
-  }, []);
+  }, [markStepOpened]);
 
   const toggleStep = useCallback((index: number, step: number) => {
+    markStepOpened(index, step);
     setExpandedSteps((prev) => {
       const steps = new Set(prev.get(index) ?? []);
       if (steps.has(step)) steps.delete(step);
       else steps.add(step);
       return new Map(prev).set(index, steps);
     });
-  }, []);
+  }, [markStepOpened]);
 
   const toggleSolved = useCallback((index: number) => {
     haptics.light();

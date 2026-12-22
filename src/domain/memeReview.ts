@@ -51,6 +51,16 @@ export function allowsNativeReview(config: MemeReviewConfig, state: MemeReviewSt
   return since === null || now - since >= config.nativeReviewCooldownDays * DAY;
 }
 
+/** Erklärvideo als Lernaktivität; das Intro einer Lektion zählt nicht. */
+export const videoCountsAsActivity = (config: MemeReviewConfig, watchedSeconds: number, duration: number, isIntro: boolean) =>
+  !isIntro && Number.isFinite(duration) && duration > 0 && watchedSeconds >= duration * config.minVideoShare;
+
+/** Beendete Klausur als Lernaktivität; sofort wieder abgebrochene zählen nicht. */
+export const examCountsAsActivity = (
+  config: MemeReviewConfig,
+  exam: { solvedCount: number; solutionsViewed: number; timeUp: boolean },
+) => exam.timeUp || exam.solvedCount > 0 || exam.solutionsViewed >= config.minExamSolutionsViewed;
+
 /** Übersichten, auf denen die Karte erscheinen darf (Tabs Start, Klausuren, Karten). */
 const OVERVIEWS: ReadonlySet<string> = new Set(['/', '/exams', '/cards']);
 export const isOverview = (path: string) => OVERVIEWS.has(path);

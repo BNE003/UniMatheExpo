@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
+import { MEME_REVIEW_CONFIG } from '@/config/memeReview';
+import { videoCountsAsActivity } from '@/domain/memeReview';
 import { videoCountsAsWatched } from '@/domain/reviewPrompt';
 import { useVideoCaptureProtection } from '@/features/lesson/useVideoCaptureProtection';
 import { recordLearningActivity } from '@/features/memeReview';
@@ -30,7 +32,7 @@ import { useT } from '@/i18n';
 import { appFont } from '@/theme/tokens';
 
 export default function VideoScreen() {
-  const { url, title } = useLocalSearchParams<{ url: string; title?: string }>();
+  const { url, title, intro } = useLocalSearchParams<{ url: string; title?: string; intro?: string }>();
   const t = useT();
   const insets = useSafeAreaInsets();
   useVideoCaptureProtection();
@@ -42,12 +44,18 @@ export default function VideoScreen() {
   // Jede wirklich abgespielte Sekunde einmal zählen, auch nach dem Zurückspulen; Sprünge zählen nicht (recordPlayback).
   const watchedSeconds = useRef(new Set<number>());
   const previousTime = useRef(0);
+  const activityRecorded = useRef(false);
   const recordPlayback = (time: number) => {
     if (!Number.isFinite(time) || time < 0) return;
     const previous = previousTime.current;
     previousTime.current = time;
     if (time < previous || time - previous > 2) return;
     for (let second = Math.floor(previous); second < Math.floor(time); second++) watchedSeconds.current.add(second);
+    // Schon beim Abspielen zählen: Wer nach der Hälfte schließt, erreicht das Ende nie.
+    if (!activityRecorded.current && videoCountsAsActivity(MEME_REVIEW_CONFIG, watchedSeconds.current.size, player.duration, intro === '1')) {
+      activityRecorded.current = true;
+      recordLearningActivity();
+    }
   };
   useEventListener(player, 'timeUpdate', ({ currentTime }) => recordPlayback(currentTime));
   const { status, error } = useEvent(player, 'statusChange', { status: player.status, error: undefined });
@@ -58,7 +66,6 @@ export default function VideoScreen() {
     recordPlayback(player.duration);
     const watched = videoCountsAsWatched(watchedSeconds.current.size, player.duration);
     if (router.canGoBack()) router.back();
-    if (watched) recordLearningActivity();
     if (watched && url) videoWatched(url);
   });
 

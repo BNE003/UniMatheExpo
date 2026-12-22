@@ -4,9 +4,11 @@ import { test } from 'node:test';
 import { MEME_REVIEW_CONFIG as config } from '../src/config/memeReview';
 import {
   allowsNativeReview,
+  examCountsAsActivity,
   isMemeReviewEligible,
   isReturnToOverview,
   knownActiveSeconds,
+  videoCountsAsActivity,
   type MemeReviewContext,
   type MemeReviewState,
 } from '../src/domain/memeReview';
@@ -90,4 +92,21 @@ test('Nur die Rückkehr zur Übersicht zählt, nicht App-Start oder Tabwechsel z
 test('Bestandsnutzer: gesehene Videos zählen als frühere Nutzung', () => {
   assert.equal(knownActiveSeconds(0), 0);
   assert.equal(knownActiveSeconds(5) >= config.minActiveSeconds, true);
+});
+
+test('Video: ab der Hälfte, aber nie das Intro der Lektion', () => {
+  assert.equal(videoCountsAsActivity(config, 60, 120, false), true);
+  assert.equal(videoCountsAsActivity(config, 59, 120, false), false);
+  assert.equal(videoCountsAsActivity(config, 120, 120, true), false);
+  assert.equal(videoCountsAsActivity(config, 10, 0, false), false);
+  assert.equal(videoCountsAsActivity(config, 10, Number.NaN, false), false);
+});
+
+test('Klausur: gelöste Aufgabe, zwei vollständig angesehene Lösungen oder abgelaufene Zeit', () => {
+  const exam = { solvedCount: 0, solutionsViewed: 0, timeUp: false };
+  assert.equal(examCountsAsActivity(config, exam), false);
+  assert.equal(examCountsAsActivity(config, { ...exam, solutionsViewed: 1 }), false);
+  assert.equal(examCountsAsActivity(config, { ...exam, solutionsViewed: 2 }), true);
+  assert.equal(examCountsAsActivity(config, { ...exam, solvedCount: 1 }), true);
+  assert.equal(examCountsAsActivity(config, { ...exam, timeUp: true }), true);
 });

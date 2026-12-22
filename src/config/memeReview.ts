@@ -12,6 +12,10 @@ export interface MemeReviewConfig {
   minActiveSeconds: number;
   /** Abgeschlossene Lernaktivitäten, gezählt ab dem ersten Start mit dieser Funktion. */
   minCompletedActivities: number;
+  /** Ab diesem wirklich abgespielten Anteil zählt ein Erklärvideo (das erste einer Lektion nie, es ist das Intro). */
+  minVideoShare: number;
+  /** So viele Klausuraufgaben mit vollständig aufgeklappter Lösung genügen, auch ohne „gelöst“-Haken. */
+  minExamSolutionsViewed: number;
   /** Wartezeit nach abgeschlossener Navigation zur Übersicht. */
   displayDelayMs: number;
   /** Frühestens so viele Tage nach dem Schließen darf der native Bewertungsdialog kommen. */
@@ -24,6 +28,8 @@ export const MEME_REVIEW_CONFIG: MemeReviewConfig = {
   enabled: true,
   minActiveSeconds: 150,
   minCompletedActivities: 1,
+  minVideoShare: 0.5,
+  minExamSolutionsViewed: 2,
   displayDelayMs: 1000,
   nativeReviewCooldownDays: 14,
   showOnlyOnce: true,

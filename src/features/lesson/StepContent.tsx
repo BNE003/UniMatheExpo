@@ -32,7 +32,7 @@ function estimateHeight(text: string) {
   return Math.max(24, lines * 17 * 1.55);
 }
 
-export function StepContent({ step, stepNumber }: { step: LessonStep; stepNumber: number }) {
+export function StepContent({ step, stepNumber, introVideoId }: { step: LessonStep; stepNumber: number; introVideoId?: string }) {
   const { colors } = useTheme();
   const lang = useLang();
   const t = useT();
@@ -90,7 +90,7 @@ export function StepContent({ step, stepNumber }: { step: LessonStep; stepNumber
           onRendered={(info: RenderInfo) => setDoneBefore(info.html)}
         />
         {figure && <AnimatedFigure key={stepNumber} spec={figure.spec} captions={figure.captions} />}
-        {step.video && <LessonVideoCard key={step.video.id} video={step.video} />}
+        {step.video && <LessonVideoCard key={step.video.id} video={step.video} isIntro={step.video.id === introVideoId} />}
         {/* Immer vorhanden (bei leerem Inhalt 0 hoch), damit die WebView nicht neu geladen werden muss */}
         <MathView
           html={afterHtml}

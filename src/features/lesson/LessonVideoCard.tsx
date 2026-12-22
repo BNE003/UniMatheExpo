@@ -24,7 +24,7 @@ const formatDuration = (seconds?: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
-export function LessonVideoCard({ video }: { video: LessonVideo }) {
+export function LessonVideoCard({ video, isIntro }: { video: LessonVideo; isIntro: boolean }) {
   const { colors } = useTheme();
   const t = useT();
   const [posterFailed, setPosterFailed] = useState(!video.poster);
@@ -35,7 +35,7 @@ export function LessonVideoCard({ video }: { video: LessonVideo }) {
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={t('lesson.video.play', { title: video.title })}
-        onPress={() => router.push({ pathname: '/video', params: { url: video.url, title: video.title } })}
+        onPress={() => router.push({ pathname: '/video', params: { url: video.url, title: video.title, intro: isIntro ? '1' : '0' } })}
         style={[styles.frame, { borderColor: withAlpha(colors.text, 0.08) }]}>
         <View style={[StyleSheet.absoluteFill, styles.placeholder]}>
           <Icon name={icons.videoPlaceholder} size={40} color="rgba(255,255,255,0.25)" />
