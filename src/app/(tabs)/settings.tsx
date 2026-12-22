@@ -15,7 +15,6 @@ import { appName, copyrightOwner, links } from '@/config/links';
 import { icons, type IconName } from '@/content/icons';
 import { manifest } from '@/content/load';
 import type { Lang } from '@/content/types';
-import { useShowAccessDebug } from '@/features/access/debug';
 import { haptics, setHapticsEnabled, useHapticsEnabled } from '@/features/haptics';
 import { useRestartOnboarding } from '@/features/onboarding/control';
 import { openWebPage, rateApp } from '@/features/settings/actions';
@@ -122,16 +121,6 @@ function ActionRow({ icon, title, onPress }: { icon: IconName; title: string; on
   );
 }
 
-/** Nur im Development-Modus: Installationsdatum und Zugangsgrund ansehen. */
-function DevelopmentSection() {
-  const showAccess = useShowAccessDebug();
-  return (
-    <Section title="Entwicklung">
-      <ActionRow icon={icons.question} title="Zugang prüfen" onPress={showAccess} />
-    </Section>
-  );
-}
-
 /** Auswahl von unten (iOS: ActionSheet „Rechtliche Informationen“). */
 function LegalSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
@@ -231,8 +220,6 @@ export default function SettingsScreen() {
             <Divider />
             <ActionRow icon={icons.restart} title={t('settings.resetOnboarding')} onPress={confirmResetOnboarding} />
           </Section>
-
-          {__DEV__ && <DevelopmentSection />}
 
           <View style={styles.footer}>
             <Text style={[appFont(20, 'bold'), { color: c.accentText }]}>{appName}</Text>

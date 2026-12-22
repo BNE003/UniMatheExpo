@@ -39,6 +39,3 @@ export const useAccess = () => useSyncExternalStore(store.subscribe, store.getAc
 
 /** Darf der Nutzer Premium-Inhalte öffnen? Außerhalb von Android greift die Regelung nicht. */
 export const useHasPremium = () => useAccess()?.hasPremium ?? true;
-
-/** Für die Entwicklungsansicht: Installationsdatum auch dann lesen, wenn der Zugang nicht davon abhängt. */
-export const loadInstallDate = store.loadInstallDate;
