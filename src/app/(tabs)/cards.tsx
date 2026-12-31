@@ -17,7 +17,7 @@ import {
   areaId,
   areaTitle,
 } from '@/components/home';
-import { findTopic } from '@/content/load';
+import { findDeckTopic } from '@/content/load';
 import { StackCard } from '@/features/flashcards/StackCard';
 import { StackToggle } from '@/features/flashcards/StackToggle';
 import { useLang, useT } from '@/i18n';
@@ -34,7 +34,7 @@ export default function CardsScreen() {
   const store = useFlashcardStore();
   const [onlyStack, setOnlyStack] = useState(false);
 
-  const topicIds = flashcardTopicIds(lang).filter((id) => findTopic(id));
+  const topicIds = flashcardTopicIds(lang).filter((id) => findDeckTopic(id));
   const visible = onlyStack ? topicIds.filter((id) => store.stack.has(id)) : topicIds;
 
   return (
@@ -100,7 +100,7 @@ function TopicRow({ topicId, inStack }: { topicId: string; inStack: boolean }) {
   const c = useHomeColors();
   const lang = useLang();
   const t = useT();
-  const topic = findTopic(topicId)?.topic;
+  const topic = findDeckTopic(topicId)?.topic;
   if (!topic) return null;
   const count = cardsForTopic(lang, topicId).length;
   const area = areaTitle(areaId(topicId), lang);

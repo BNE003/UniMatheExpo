@@ -4,7 +4,7 @@
  * BackStepButton (ContentView.swift:1056–1558).
  */
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, PressableScale } from '@/components/ui';
@@ -139,15 +139,37 @@ export function LessonFooter({
   );
 }
 
+/** „Weiter bei Schritt …“ mit „Von vorn“ nach dem Wiederöffnen (ResumeHint). */
+export function ResumeHint({ step, total, onRestart }: { step: number; total: number; onRestart: () => void }) {
+  const { colors } = useTheme();
+  const t = useT();
+  return (
+    <Animated.View entering={FadeInDown.duration(250)} exiting={FadeOut.duration(200)} style={styles.resumeWrap} pointerEvents="box-none">
+      <View style={[styles.resume, { backgroundColor: colors.surfaceStrong, borderColor: withAlpha(colors.text, 0.08) }]}>
+        <Icon name={icons.bookmark} size={16} color={colors.accent} />
+        <Text style={[appFont(14, 'semibold'), styles.resumeText, { color: colors.text }]} numberOfLines={2}>
+          {t('lesson.resumed', { n: step, total })}
+        </Text>
+        <Pressable onPress={onRestart} hitSlop={14} accessibilityRole="button">
+          <Text style={[appFont(14, 'semibold'), { color: colors.accent }]}>{t('lesson.restart')}</Text>
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
+
 export function ChapterSheet({
   visible,
   chapters,
+  knownStarts,
   currentStep,
   onSelect,
   onClose,
 }: {
   visible: boolean;
   chapters: LessonChapter[];
+  /** Kapitelanfänge, deren Stoff aus UniMathe 1.0 bekannt ist */
+  knownStarts: ReadonlySet<number>;
   currentStep: number;
   onSelect: (startIndex: number) => void;
   onClose: () => void;
@@ -197,6 +219,9 @@ export function ChapterSheet({
                     {chapter.title ?? t('lesson.chapter', { n: chapter.id + 1 })}
                   </Text>
                   <Text style={[appFont(12), { color: colors.textSecondary }]}>{t('topic.steps', { n: chapter.count })}</Text>
+                  {knownStarts.has(chapter.startIndex) && (
+                    <Text style={[appFont(12, 'semibold'), { color: colors.accent }]}>{t('lesson.known')}</Text>
+                  )}
                 </View>
               </PressableScale>
             );
@@ -220,6 +245,18 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   backButton: { width: 56, height: 56, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   nextButton: { flex: 1, height: 56, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  resumeWrap: { position: 'absolute', left: 16, right: 16, bottom: 16, alignItems: 'center' },
+  resume: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 24,
+    borderWidth: 1,
+    boxShadow: '0px 4px 12px rgba(0, 0, 0, 0.12)',
+  },
+  resumeText: { flexShrink: 1 },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
   sheet: { maxHeight: '70%', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 8 },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: 8 },

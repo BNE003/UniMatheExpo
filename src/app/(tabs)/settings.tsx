@@ -1,10 +1,11 @@
 /**
- * Einstellungen (SettingsView.swift): Kopf mit Rasterpapier, „App anpassen“ (Sprache, Darstellung, Haptik) und
- * „Rund um UniMathe“ (Support, Feedback, Bewerten, Rechtliches) als Karten.
+ * Einstellungen (SettingsView.swift): Kopf mit Rasterpapier, „App anpassen“ (Sprache, Darstellung, Haptik, Onboarding),
+ * „Archiv“ und „Rund um UniMathe“ (Neuerungen, Support, Feedback, Bewerten, Rechtliches) als Karten.
  * Ohne „Pro Version“ – auf Android ist alles kostenlos.
  */
 import Constants from 'expo-constants';
-import { useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,14 +15,22 @@ import { Icon } from '@/components/ui';
 import { appName, copyrightOwner, links } from '@/config/links';
 import { icons, type IconName } from '@/content/icons';
 import { manifest } from '@/content/load';
-import type { Lang } from '@/content/types';
+import type { ArchiveKind, Lang } from '@/content/types';
+import { archivedTiles } from '@/domain/catalog';
 import { haptics, setHapticsEnabled, useHapticsEnabled } from '@/features/haptics';
 import { useRestartOnboarding } from '@/features/onboarding/control';
 import { openWebPage, rateApp } from '@/features/settings/actions';
+import { useOpenWhatsNew } from '@/features/whatsNew/control';
 import { useLang, useSetLang, useT } from '@/i18n';
 import { useHomeColors } from '@/theme/homeStyle';
 import { useTheme, type AppearancePreference } from '@/theme/ThemeProvider';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
+
+const whatsNewIcon: IconName = { ios: 'sparkles', android: 'auto_awesome' };
+const ARCHIVES: { kind: ArchiveKind; icon: IconName }[] = [
+  { kind: 'lessons', icon: { ios: 'book.closed', android: 'menu_book' } },
+  { kind: 'exercises', icon: { ios: 'archivebox', android: 'inventory_2' } },
+];
 
 /** Abschnitt mit Überschrift und weißer Karte (SettingsView.section). */
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -165,11 +174,14 @@ export default function SettingsScreen() {
   const { width } = useWindowDimensions();
   const [legalOpen, setLegalOpen] = useState(false);
   const restartOnboarding = useRestartOnboarding();
+  const openWhatsNew = useOpenWhatsNew();
   const hapticsEnabled = useHapticsEnabled();
+  // Nur, was in dieser Sprache schon ersetzt wurde.
+  const archives = ARCHIVES.filter(({ kind }) => archivedTiles(kind, lang).length > 0);
   const confirmResetOnboarding = () =>
     Alert.alert(t('settings.resetOnboardingTitle'), t('settings.resetOnboardingMessage'), [
       { text: t('settings.cancel'), style: 'cancel' },
-      { text: t('settings.resetOnboardingConfirm'), onPress: restartOnboarding },
+      { text: t('settings.resetOnboardingConfirm'), style: 'destructive', onPress: restartOnboarding },
     ]);
 
   const languages: { value: Lang; label: string }[] = [
@@ -207,9 +219,28 @@ export default function SettingsScreen() {
             />
             <Divider />
             <SwitchRow icon={icons.haptics} title={t('settings.haptics')} value={hapticsEnabled} onChange={changeHaptics} />
+            <Divider />
+            <ActionRow icon={icons.restart} title={t('settings.resetOnboarding')} onPress={confirmResetOnboarding} />
           </Section>
 
+          {archives.length > 0 && (
+            <Section title={t('archive.section')}>
+              {archives.map(({ kind, icon }, i) => (
+                <Fragment key={kind}>
+                  {i > 0 && <Divider />}
+                  <ActionRow
+                    icon={icon}
+                    title={t(`archive.${kind}.title`)}
+                    onPress={() => router.push({ pathname: '/archive/[kind]', params: { kind } })}
+                  />
+                </Fragment>
+              ))}
+            </Section>
+          )}
+
           <Section title={t('settings.about')}>
+            <ActionRow icon={whatsNewIcon} title={t('settings.whatsNew')} onPress={openWhatsNew} />
+            <Divider />
             <ActionRow icon={icons.question} title={t('settings.support')} onPress={() => openWebPage(links.support)} />
             <Divider />
             <ActionRow icon={icons.feedback} title={t('settings.feedback')} onPress={() => openWebPage(links.feedback)} />
@@ -217,8 +248,6 @@ export default function SettingsScreen() {
             <ActionRow icon={icons.star} title={t('settings.rate')} onPress={rateApp} />
             <Divider />
             <ActionRow icon={icons.legal} title={t('settings.legal')} onPress={() => setLegalOpen(true)} />
-            <Divider />
-            <ActionRow icon={icons.restart} title={t('settings.resetOnboarding')} onPress={confirmResetOnboarding} />
           </Section>
 
           <View style={styles.footer}>

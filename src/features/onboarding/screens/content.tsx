@@ -254,7 +254,7 @@ export function TopicShowcaseScreen() {
   const [space, setSpace] = useState<number | null>(null);
   const marquee = space === null ? null : marqueeLayout(space);
 
-  const topicsText = t(`${subjectTopicCount} Themen`, `${subjectTopicCount} topics`);
+  const topicsText = subjectTopicCount === 1 ? t('1 Thema', '1 topic') : t(`${subjectTopicCount} Themen`, `${subjectTopicCount} topics`);
   const detail =
     examCount === 0
       ? t(`${topicsText} mit Erklärungen und Aufgaben`, `${topicsText} with explanations and exercises`)

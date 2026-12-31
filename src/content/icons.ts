@@ -111,6 +111,8 @@ export const icons = {
   restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
   // Lernvideos
   video: { ios: 'play.rectangle', android: 'smart_display' },
+  videoSoon: { ios: 'film', android: 'movie' },
+  bookmark: { ios: 'bookmark.fill', android: 'bookmark' },
   videoPlaceholder: { ios: 'function', android: 'functions' },
   rotate: { ios: 'rotate.right', android: 'screen_rotation' },
   warning: { ios: 'exclamationmark.triangle.fill', android: 'warning' },

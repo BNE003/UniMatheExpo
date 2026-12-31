@@ -381,8 +381,11 @@ export function kindTitle(kind: FlashcardKind | undefined, lang: Lang, fallback:
   return kind ? KIND_TITLES[kind][lang] : fallback[lang];
 }
 
-/** Thema einer Karte, z. B. „1.9“ aus „1.9-02“. */
-export const cardTopicId = (cardId: string) => cardId.split('-')[0];
+/** Thema einer Karte: „1.9-02“ → „1.9“, „ana-fourier-02“ → „ana-fourier“. */
+export function cardTopicId(cardId: string): string {
+  const dash = cardId.lastIndexOf('-');
+  return dash < 0 ? cardId : cardId.slice(0, dash);
+}
 
 // ---------------------------------------------------------------------------
 // Tageslimits und Abfrage

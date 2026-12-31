@@ -22,7 +22,7 @@ import {
 } from '@/components/home';
 import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
-import { findTopic } from '@/content/load';
+import { findDeckTopic } from '@/content/load';
 import { kindTitle } from '@/domain/flashcards';
 import { StackToggle } from '@/features/flashcards/StackToggle';
 import { useLang, useT } from '@/i18n';
@@ -39,7 +39,7 @@ export default function FlashcardDeckScreen() {
   const store = useFlashcardStore();
   const [shuffle, setShuffle] = useState(loadRoundShuffle);
 
-  const topic = findTopic(topicId)?.topic;
+  const topic = findDeckTopic(topicId)?.topic;
   const deck = cardsForTopic(lang, topicId);
   if (!topic) return <Text style={{ color: c.ink, padding: 24 }}>{t('common.loadError')}</Text>;
 

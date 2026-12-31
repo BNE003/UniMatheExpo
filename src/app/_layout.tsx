@@ -3,17 +3,22 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { startAccessChecks } from '@/features/access';
+import { OnboardingLaunch } from '@/features/celebration/OnboardingLaunch';
 import { MemeReviewLayer } from '@/features/memeReview/MemeReviewLayer';
 import { OnboardingRestartContext } from '@/features/onboarding/control';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
 import { registerLaunch } from '@/features/review';
+import { WhatsNewContext } from '@/features/whatsNew/control';
+import { WhatsNewScreen } from '@/features/whatsNew/WhatsNewScreen';
 import { LanguageProvider } from '@/i18n';
 import { preloadMathRenderer } from '@/math/MathView';
 import { isOnboardingComplete, resetOnboarding } from '@/storage/onboarding';
+import { isWhatsNewPending, markWhatsNewSeen } from '@/storage/whatsNew';
 import { useAppFonts } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { fontFamilies } from '@/theme/tokens';
@@ -45,45 +50,74 @@ function RootStack() {
     resetOnboarding();
     setOnboardingDone(false);
   }, []);
+  // „Neu in UniMathe 2.0“ einmal beim Start vor der App; aus den Einstellungen liegt es später über ihr.
+  const [whatsNew, setWhatsNew] = useState<'start' | 'again' | null>(() => (isWhatsNewPending() ? 'start' : null));
+  const openWhatsNew = useCallback(() => setWhatsNew('again'), []);
+  const closeWhatsNew = useCallback(() => {
+    markWhatsNewSeen();
+    setWhatsNew(null);
+  }, []);
+  // Übergangsanimation nach dem Onboarding; unter ihr entsteht die App.
+  const [launching, setLaunching] = useState(false);
   if (!fontsReady) return null;
-  if (!onboardingDone) return <OnboardingFlow onDone={() => setOnboardingDone(true)} />;
+
+  const covered = launching || whatsNew === 'again';
+  const app = (
+    <WhatsNewContext.Provider value={openWhatsNew}>
+      <OnboardingRestartContext.Provider value={restartOnboarding}>
+        <StatusBar style={scheme === 'dark' || covered ? 'light' : 'dark'} />
+        <AppStack />
+      </OnboardingRestartContext.Provider>
+    </WhatsNewContext.Provider>
+  );
   return (
-    <OnboardingRestartContext.Provider value={restartOnboarding}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <MemeReviewLayer>
-        <Stack
-          screenOptions={{
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontFamily: fontFamilies.semibold },
-            contentStyle: { backgroundColor: colors.background },
-            // Androids eigener Seitenübergang (Material, ab Android 13 wie die Systemeinstellungen)
-            animation: 'default',
-            // Nur der Pfeil, kein Titel der vorherigen Seite (sonst erscheint „(tabs)“)
-            headerBackButtonDisplayMode: 'minimal',
-          }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          {/* Kurs- und Themenseite mit eigenem Kopf (Rasterpapier, Zurück-Kapsel) wie iOS */}
-          <Stack.Screen name="course/[courseId]" options={{ headerShown: false }} />
-          <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
-          {/* Karteikarten: Stapelansicht, Abfrage und Lernrunde (Vollbild wie fullScreenCover) */}
-          <Stack.Screen name="flashcards/[topicId]" options={{ headerShown: false }} />
-          <Stack.Screen name="flashcards/review" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
-          <Stack.Screen name="flashcards/round/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
-          {/* Lernplan: Themenauswahl und Übersicht mit eigenem Kopf (LearningPlanView) */}
-          <Stack.Screen name="plan" options={{ headerShown: false }} />
-          <Stack.Screen name="summary/[topicId]" />
-          <Stack.Screen name="exam/[examKey]" />
-          <Stack.Screen name="exercises/[topicId]" />
-          <Stack.Screen name="exercise/[topicId]/[exerciseId]" />
-          {/* Lektion als Vollbild ohne Kopf- und Tab-Leiste (InteractiveLearningView) */}
-          <Stack.Screen name="lesson/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
-          {/* Lernvideo im Vollbild quer (dreht selbst, siehe src/app/video.tsx) */}
-          <Stack.Screen name="video" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
-        </Stack>
-      </MemeReviewLayer>
-    </OnboardingRestartContext.Provider>
+    <View style={styles.flex}>
+      <View style={styles.flex} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
+        {!onboardingDone ? <OnboardingFlow onDone={() => setLaunching(true)} /> : whatsNew === 'start' ? <WhatsNewScreen onClose={closeWhatsNew} /> : app}
+      </View>
+      {whatsNew === 'again' && <WhatsNewScreen onClose={closeWhatsNew} />}
+      {launching && <OnboardingLaunch onCovered={() => setOnboardingDone(true)} onFinished={() => setLaunching(false)} />}
+    </View>
+  );
+}
+
+function AppStack() {
+  const { colors } = useTheme();
+  return (
+    <MemeReviewLayer>
+      <Stack
+        screenOptions={{
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
+          headerTitleStyle: { fontFamily: fontFamilies.semibold },
+          contentStyle: { backgroundColor: colors.background },
+          // Androids eigener Seitenübergang (Material, ab Android 13 wie die Systemeinstellungen)
+          animation: 'default',
+          // Nur der Pfeil, kein Titel der vorherigen Seite (sonst erscheint „(tabs)“)
+          headerBackButtonDisplayMode: 'minimal',
+        }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* Kurs- und Themenseite mit eigenem Kopf (Rasterpapier, Zurück-Kapsel) wie iOS */}
+        <Stack.Screen name="course/[courseId]" options={{ headerShown: false }} />
+        <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
+        {/* Karteikarten: Stapelansicht, Abfrage und Lernrunde (Vollbild wie fullScreenCover) */}
+        <Stack.Screen name="flashcards/[topicId]" options={{ headerShown: false }} />
+        <Stack.Screen name="flashcards/review" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+        <Stack.Screen name="flashcards/round/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+        {/* Lernplan: Themenauswahl und Übersicht mit eigenem Kopf (LearningPlanView) */}
+        <Stack.Screen name="plan" options={{ headerShown: false }} />
+        {/* Zusammenfassung und Übungen mit eigenem Kopf */}
+        <Stack.Screen name="summary/[topicId]" options={{ headerShown: false }} />
+        <Stack.Screen name="exam/[examKey]" />
+        <Stack.Screen name="exercises/[topicId]" options={{ headerShown: false }} />
+        <Stack.Screen name="exercise/[topicId]/[exerciseId]" options={{ headerShown: false }} />
+        {/* Lektion als Vollbild ohne Kopf- und Tab-Leiste (InteractiveLearningView) */}
+        <Stack.Screen name="lesson/[topicId]" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+        {/* Lernvideo im Vollbild quer (dreht selbst, siehe src/app/video.tsx) */}
+        <Stack.Screen name="video" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
+      </Stack>
+    </MemeReviewLayer>
   );
 }
 
@@ -100,3 +134,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ flex: { flex: 1 } });

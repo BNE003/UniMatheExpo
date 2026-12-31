@@ -14,7 +14,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { HomeCard } from '@/components/home';
 import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
-import { findTopic } from '@/content/load';
+import { findDeckTopic } from '@/content/load';
 import type { Flashcard } from '@/content/types';
 import { cardTopicId, kindTitle } from '@/domain/flashcards';
 import { useLang, useT } from '@/i18n';
@@ -46,7 +46,7 @@ export function FlashcardFace({
   const f = useFlashcardColors();
   const lang = useLang();
   const t = useT();
-  const topic = findTopic(cardTopicId(card.id))?.topic;
+  const topic = findDeckTopic(cardTopicId(card.id))?.topic;
 
   // Erklärung gehört zur Karte; beim Kartenwechsel wieder zu.
   const [explained, setExplained] = useState<string | null>(null);

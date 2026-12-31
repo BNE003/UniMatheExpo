@@ -93,6 +93,9 @@ const ICONS = {
   nosign: 'block',
   creditcard: 'credit_card_off',
   'lock.open': 'lock_open',
+  'archivebox.fill': 'archive',
+  'arrow.uturn.left': 'undo',
+  xmark: 'close',
 } as const satisfies Record<string, IconName['android']>;
 
 export type ObIconName = keyof typeof ICONS;

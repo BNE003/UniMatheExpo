@@ -1,6 +1,8 @@
 /**
  * Inhalt eines Lektionsschritts (ExplanationContent, ContentView.swift:1303):
- * „SCHRITT 01“ → Text → Grafik → Video → Formel → Erklärung → Merke → Verständnisfrage.
+ * „SCHRITT 01“ → Text → Grafik → Video → Formel → Erklärung → Aufgabe → Merke → Verständnisfrage.
+ * Eine Aufgabe steht immer allein im Schritt und teilt sich deshalb die WebView mit der Verständnisfrage;
+ * nur das Brett der Zieh-Aufgabe ist nativ.
  *
  * Flüssiger Schrittwechsel: Die beiden Formel-WebViews (vor und nach der Grafik) werden einmal
  * geladen und danach nur noch mit neuem HTML gefüttert – das Neuladen des Renderers kostete pro
@@ -19,8 +21,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { appFont } from '@/theme/tokens';
 import { AnimatedFigure } from '@/visuals/AnimatedFigure';
 import { resolveFigure } from '@/visuals/registry';
+import { hasSwiftVisual, SwiftVisual } from '@/visuals/SwiftVisual';
 
+import { DragTask, type DragMessage } from './DragTask';
 import { LessonVideoCard } from './LessonVideoCard';
+import { dragFeedbackHtml, freshTask, taskAction, taskHtml, type TaskState } from './taskHtml';
 
 const GAP = 20;
 /** Spätestens dann zeigen, auch wenn eine Rückmeldung des Renderers ausbleibt */
@@ -37,14 +42,25 @@ export function StepContent({ step, stepNumber, introVideoId }: { step: LessonSt
   const lang = useLang();
   const t = useT();
   const segments = useMemo(() => lessonStepSegments(step, lang), [step, lang]);
-  const figure = useMemo(() => (step.visual ? resolveFigure(step.visual, lang) : undefined), [step.visual, lang]);
+  const figure = useMemo(() => (step.visual && !hasSwiftVisual(step.visual) ? resolveFigure(step.visual, lang) : undefined), [step.visual, lang]);
   const afterHtml = segments.after ?? '';
 
   // Verständnisfrage: gewählte Antwort gehört zum Schritt; beim Schrittwechsel wieder offen.
   const [answer, setAnswer] = useState<{ stepId: string; index: number } | null>(null);
   const selected = answer?.stepId === step.id ? answer.index : null;
-  const questionHtml = step.check ? checkHtml(step.check, selected, lang) : '';
-  const openQuestionHtml = step.check ? checkHtml(step.check, null, lang) : '';
+  // Aufgabe: Aufgedecktes und Rückmeldung gehören ebenso zum Schritt.
+  const [work, setWork] = useState<{ stepId: string; state: TaskState; message: DragMessage | null } | null>(null);
+  const current = work?.stepId === step.id ? work : { stepId: step.id, state: freshTask, message: null };
+  const { task } = step;
+  const isDrag = task?.type === 'drag';
+  const interactiveHtml = (index: number | null, state: TaskState, message: DragMessage | null) => {
+    if (step.check) return checkHtml(step.check, index, lang);
+    if (!task) return '';
+    return isDrag ? dragFeedbackHtml(task, state, message, lang) : taskHtml(task, state, lang);
+  };
+  const questionHtml = interactiveHtml(selected, current.state, current.message);
+  const openQuestionHtml = interactiveHtml(null, freshTask, null);
+  const touched = selected !== null || work?.stepId === step.id;
   const [doneCheck, setDoneCheck] = useState<string | null>(null);
 
   // Zuletzt fertig gesetztes HTML je WebView; der Schritt ist bereit, wenn beide zum aktuellen passen.
@@ -53,7 +69,7 @@ export function StepContent({ step, stepNumber, introVideoId }: { step: LessonSt
   const [timedOut, setTimedOut] = useState<string | null>(null);
   const stepKey = `${segments.before}\u0000${afterHtml}`;
   // Die Frage zählt nur in ihrer unbeantworteten Form; Antippen soll nichts ausblenden.
-  const checkReady = !step.check || selected !== null || doneCheck === openQuestionHtml;
+  const checkReady = !openQuestionHtml || touched || doneCheck === openQuestionHtml;
   const ready = (doneBefore === segments.before && doneAfter === afterHtml && checkReady) || timedOut === stepKey;
 
   useEffect(() => {
@@ -86,9 +102,11 @@ export function StepContent({ step, stepNumber, introVideoId }: { step: LessonSt
         </Text>
         <MathView
           html={segments.before}
-          estimatedHeight={estimateHeight(step.text)}
+          estimatedHeight={segments.before ? estimateHeight(step.text) : 0}
+          style={segments.before ? undefined : styles.collapsed}
           onRendered={(info: RenderInfo) => setDoneBefore(info.html)}
         />
+        {step.visual && hasSwiftVisual(step.visual) && <SwiftVisual key={step.id} name={step.visual} />}
         {figure && <AnimatedFigure key={stepNumber} spec={figure.spec} captions={figure.captions} />}
         {step.video && <LessonVideoCard key={step.video.id} video={step.video} isIntro={step.video.id === introVideoId} />}
         {/* Immer vorhanden (bei leerem Inhalt 0 hoch), damit die WebView nicht neu geladen werden muss */}
@@ -98,17 +116,28 @@ export function StepContent({ step, stepNumber, introVideoId }: { step: LessonSt
           style={afterHtml ? undefined : styles.collapsed}
           onRendered={(info: RenderInfo) => setDoneAfter(info.html)}
         />
-        {/* Ebenfalls dauerhaft geladen; Antippen einer Antwort meldet „check:<n>“ */}
-        <MathView
-          html={questionHtml}
-          estimatedHeight={0}
-          style={questionHtml ? undefined : styles.collapsed}
-          onRendered={(info: RenderInfo) => setDoneCheck(info.html)}
-          onAction={(value) => {
-            const index = Number(value.replace('check:', ''));
-            if (value.startsWith('check:') && Number.isInteger(index)) setAnswer({ stepId: step.id, index });
-          }}
-        />
+        {/* Ebenfalls dauerhaft geladen; Antippen meldet „check:<n>“ oder „task:…“ */}
+        <View
+          style={
+            isDrag
+              ? [styles.card, { backgroundColor: colors.surfaceStrong, borderColor: colors.hairline }]
+              : questionHtml
+                ? undefined
+                : styles.collapsed
+          }>
+          {task && isDrag && <DragTask key={step.id} task={task} onMessage={(message) => setWork({ ...current, message })} />}
+          <MathView
+            html={questionHtml}
+            estimatedHeight={0}
+            style={questionHtml ? (isDrag ? styles.belowBoard : undefined) : styles.empty}
+            onRendered={(info: RenderInfo) => setDoneCheck(info.html)}
+            onAction={(value) => {
+              if (value.startsWith('task:')) return setWork({ ...current, state: taskAction(current.state, value) });
+              const index = Number(value.replace('check:', ''));
+              if (value.startsWith('check:') && Number.isInteger(index)) setAnswer({ stepId: step.id, index });
+            }}
+          />
+        </View>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.spinner, spinnerStyle]}>
         <ActivityIndicator color={colors.accent} />
@@ -122,5 +151,8 @@ const styles = StyleSheet.create({
   eyebrow: { letterSpacing: 1 },
   // Hebt den Abstand der Lücke auf, solange der zweite Teil leer ist
   collapsed: { marginTop: -GAP, height: 0 },
+  empty: { height: 0 },
+  card: { padding: 16, borderRadius: 20, borderWidth: 1 },
+  belowBoard: { marginTop: 14 },
   spinner: { position: 'absolute', top: 40, left: 0, right: 0, alignItems: 'center' },
 });

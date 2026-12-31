@@ -1,6 +1,6 @@
 /**
  * Abschluss des Onboardings (Views/OnboardingScreens.swift):
- * 11 · Wir bauen deinen Lernplan (Ring 0–100 % mit vier Schritten) · 12 · Dein Plan (Kacheln und drei Phasen).
+ * 12 · Wir bauen deinen Lernplan (Ring 0–100 % mit vier Schritten) · 13 · Dein Plan (Kacheln und drei Phasen).
  * Statt „Plan freischalten“ und Kaufseite (iOS) startet der Plan direkt – auf Android ist alles kostenlos.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { Appear, Card, HighlightTitle, OB, OnboardingPage, PrimaryButton, obIcon
 import { GOALS, OTHER_SUBJECT_KEY, TIMINGS, daysValue, findSubject, phaseLabels, subjectExams, subjectTopics } from '../profile';
 
 // ---------------------------------------------------------------------------
-// 11 · Wir bauen deinen Lernplan
+// 12 · Wir bauen deinen Lernplan
 
 const RING = 200;
 const STROKE = 18;
@@ -231,7 +231,7 @@ function SpinningArc() {
 }
 
 // ---------------------------------------------------------------------------
-// 12 · Dein Plan
+// 13 · Dein Plan
 
 export function PlanSummaryScreen() {
   const { lang, answers, next, t } = useOnboarding();

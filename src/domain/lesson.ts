@@ -38,41 +38,53 @@ export function chapterFill(chapter: LessonChapter, currentStep: number): number
   return (currentStep - chapter.startIndex + 1) / chapter.count;
 }
 
-export type TextBlock = { kind: 'paragraph'; text: string } | { kind: 'bullets'; items: string[] };
+export type TextBlock =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'bullets'; items: string[] }
+  /** Abgesetzte Formel ohne die `$$` */
+  | { kind: 'formula'; formula: string }
+  /** Erste Zeile ist die Kopfzeile. */
+  | { kind: 'table'; rows: string[][] }
+  | { kind: 'quote'; text: string };
 
 /**
- * Haupttext eines Schritts in Absätze und Aufzählungsgruppen zerlegen
- * (ContentView.swift: ExplanationContent.blocks). Zeilen mit „• “ oder „- “ sind Aufzählungspunkte,
- * Leerzeilen trennen Absätze.
+ * Lektionstext aus Absätzen, Aufzählungen („• “), abgesetzten Formeln ($$ … $$), Tabellen („| … | … |“)
+ * und Aufgabenkästen („> “), getrennt durch Leerzeilen oder den Wechsel der Art (LessonTextBlocks.parse).
  */
 export function textBlocks(text: string): TextBlock[] {
   const result: TextBlock[] = [];
-  let paragraph: string[] = [];
-  let bullets: string[] = [];
-  const flushParagraph = () => {
-    const joined = paragraph.join('\n').trim();
-    if (joined) result.push({ kind: 'paragraph', text: joined });
-    paragraph = [];
+  let kind: TextBlock['kind'] | null = null;
+  let lines: string[] = [];
+  const flush = () => {
+    if (kind === 'paragraph') {
+      const joined = lines.join('\n').trim();
+      if (joined) result.push({ kind, text: joined });
+    } else if (kind === 'bullets') result.push({ kind, items: lines });
+    else if (kind === 'quote') result.push({ kind, text: lines.join('\n') });
+    else if (kind === 'table') {
+      const cells = (line: string) => line.split('|').filter((cell) => cell !== '').map((cell) => cell.trim());
+      result.push({ kind, rows: lines.map(cells) });
+    }
+    kind = null;
+    lines = [];
   };
-  const flushBullets = () => {
-    if (bullets.length) result.push({ kind: 'bullets', items: bullets });
-    bullets = [];
+  const add = (next: TextBlock['kind'], line: string) => {
+    if (kind !== next) flush();
+    kind = next;
+    lines.push(line);
   };
   for (const line of text.split('\n')) {
     const trimmed = line.trim();
-    if (trimmed.startsWith('• ') || trimmed.startsWith('- ')) {
-      flushParagraph();
-      bullets.push(trimmed.slice(2));
-    } else if (trimmed === '') {
-      flushParagraph();
-      flushBullets();
-    } else {
-      flushBullets();
-      paragraph.push(line);
-    }
+    if (trimmed.startsWith('• ') || trimmed.startsWith('- ')) add('bullets', trimmed.slice(2));
+    else if (trimmed.startsWith('| ')) add('table', trimmed);
+    else if (trimmed.startsWith('> ')) add('quote', trimmed.slice(2));
+    else if (trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length > 4) {
+      flush();
+      result.push({ kind: 'formula', formula: trimmed.slice(2, -2) });
+    } else if (trimmed === '') flush();
+    else add('paragraph', line);
   }
-  flushParagraph();
-  flushBullets();
+  flush();
   return result;
 }
 

@@ -36,6 +36,54 @@ export function useHomeColors(): HomePalette {
   return homePalettes[useTheme().scheme];
 }
 
+/**
+ * Farben der Kurs- und Themenseite (CoursePalette in CourseOverviewView.swift). Im Dunkelmodus sind Hintergrund
+ * und Abschnitt neutral grau, nur die kleinen Kacheln sind blau und heben sich so ab wie das Weiß im hellen Design.
+ */
+export interface CoursePalette {
+  background: string;
+  section: string;
+  sectionBorder: string;
+  sectionGrid: string;
+  tile: string;
+  tileEdge: string;
+  formula: string;
+  arrow: string;
+  continueCard: string;
+}
+
+/** Blau des Kopfs, hell wie dunkel (CourseHeaderBackdrop.blue). */
+export const courseHeaderBlue = rgb(53, 101, 212);
+
+export const coursePalettes: Record<ColorSchemeName, CoursePalette> = {
+  light: {
+    background: examPalettes.light.background,
+    section: examPalettes.light.headerTint,
+    sectionBorder: examPalettes.light.gridLine,
+    sectionGrid: examPalettes.light.gridLine,
+    tile: examPalettes.light.card,
+    tileEdge: rgb(175, 193, 232),
+    formula: examPalettes.light.accentText,
+    arrow: courseHeaderBlue,
+    continueCard: shared.navy,
+  },
+  dark: {
+    background: rgb(18, 20, 24),
+    section: rgb(30, 33, 39),
+    sectionBorder: rgb(54, 58, 66),
+    sectionGrid: rgb(40, 44, 51),
+    tile: rgb(49, 64, 101),
+    tileEdge: rgb(17, 25, 46),
+    formula: rgb(150, 190, 255),
+    arrow: rgb(74, 130, 244),
+    continueCard: rgb(36, 62, 130),
+  },
+};
+
+export function useCourseColors(): CoursePalette {
+  return coursePalettes[useTheme().scheme];
+}
+
 export interface FlashcardPalette {
   redSoft: string;
   redText: string;

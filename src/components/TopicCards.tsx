@@ -1,179 +1,179 @@
 /**
- * Karten der Übersichtsseiten und der Themenseite.
- * - CourseCard:      TopicCard (ContentView.swift:450)
- * - SubTopicCard:    SubTopicCard (Views/SubTopicsView.swift:247)
- * - LearnHeroCard, TopicActionTile (Views/SubTopicsView.swift:793/847)
+ * Karten der Themenseite (Views/SubTopicsView.swift, PreparedTopicCard in CourseOverviewView.swift):
+ * „Lernen“, „Aus UniMathe 1.0“, die kleinen Kacheln und der Hinweis auf eine Lektion, die noch folgt.
  */
-import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { icons, topicIcon, type IconName } from '@/content/icons';
-import { useT } from '@/i18n';
-import { useTheme } from '@/theme/ThemeProvider';
-import { monoFont } from '@/theme/mono';
+import { icons, type IconName } from '@/content/icons';
+import type { CatalogTile } from '@/content/types';
+import { catalogTile, plainText } from '@/domain/catalog';
+import { curriculumTopic } from '@/domain/curriculum';
+import type { LessonStatus } from '@/domain/lessonProgress';
+import { CourseIllustration, TileFormula } from '@/features/course/graphics';
+import { DoneMark, SectionSurface, TileArrow, TileButton, useCardWidth } from '@/features/course/ui';
+import { useLang, useT } from '@/i18n';
+import { setLessonCompleted, useEarlierLesson, useKnownChapters, useLessonStatus } from '@/storage/lessonProgress';
+import { useCourseColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 
-import { GradientCircle, Icon } from './ui';
+import { HomeActionButton, HomeCard, SegmentedProgressBar } from './home';
+import { Icon, PressableScale } from './ui';
 
-/** Illustrationen aus Assets.xcassets; iOS ordnet sie über den Titel zu, Android über die Themen-ID. */
-const ILLUSTRATIONS: Record<string, ImageSourcePropType> = {
-  '2.3': require('@/assets/images/topics/differentialrechnung.png'),
-  '2.4': require('@/assets/images/topics/integral.png'),
-  '2.5': require('@/assets/images/topics/mehrdimensionale_analysis.png'),
-  '3.1': require('@/assets/images/topics/vektor.png'),
-  '3.2': require('@/assets/images/topics/matrizen.png'),
-  '3.3': require('@/assets/images/topics/abbildung.png'),
-  '3.4': require('@/assets/images/topics/determinante.png'),
-  '3.5': require('@/assets/images/topics/eigenwerte.png'),
-};
+const archiveIcon: IconName = { ios: 'archivebox', android: 'inventory_2' };
 
-function TopicBadge({ id, icon, size }: { id: string; icon: string; size: number }) {
-  const illustration = ILLUSTRATIONS[id];
-  return (
-    <GradientCircle size={size}>
-      {illustration ? (
-        <Image source={illustration} style={{ width: size * 0.7, height: size * 0.7 }} resizeMode="contain" tintColor="#FFFFFF" />
-      ) : (
-        <Icon name={topicIcon(icon)} size={size * 0.5} color="#FFFFFF" />
-      )}
-    </GradientCircle>
-  );
-}
-
-const cardSurface = (colors: ReturnType<typeof useTheme>['colors']) => ({
-  backgroundColor: colors.surface,
-  borderColor: withAlpha(colors.accent, 0.1),
-  shadowColor: '#000',
-});
-
-export function CourseCard({ id, icon, title, description }: { id: string; icon: string; title: string; description: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.courseCard, cardSurface(colors)]}>
-      <TopicBadge id={id} icon={icon} size={60} />
-      <View style={styles.courseText}>
-        <Text style={[appFont(17, 'semibold'), { color: colors.text }]}>{title}</Text>
-        <Text style={[appFont(15), { color: colors.textSecondary }]} numberOfLines={2}>
-          {description}
-        </Text>
-      </View>
-      <Icon name={icons.chevronRight} size={20} color={colors.textSecondary} />
-    </View>
-  );
-}
-
-export function SubTopicCard({ id, icon, title }: { id: string; icon: string; title: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.subCard, cardSurface(colors)]}>
-      <View style={styles.subBadge}>
-        <TopicBadge id={id} icon={icon} size={64} />
-      </View>
-      <Text style={[appFont(17, 'semibold'), styles.subTitle, { color: colors.text }]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>
-        {title}
-      </Text>
-    </View>
-  );
-}
-
-/** `resumeStep` (1-basiert): Lektion wurde schon begonnen → „Fortsetzen“ statt „Starten“. */
-export function LearnHeroCard({ resumeStep, totalSteps }: { resumeStep?: number; totalSteps?: number } = {}) {
-  const { colors } = useTheme();
+/** Große Karte „Lernen“ – öffnet die Schritt-für-Schritt-Erklärung (LearnHeroCard). */
+export function LearnHeroCard({ illustration, progress, onPress }: { illustration?: string; progress?: LessonStatus; onPress: () => void }) {
+  const c = useHomeColors();
   const t = useT();
-  const resuming = resumeStep !== undefined;
+  const { fontScale } = useWindowDimensions();
+  const drawing = Math.min(160, useCardWidth() * 0.46);
+  const inProgress = progress?.isInProgress && progress.total > 0 ? progress : undefined;
+  const completed = progress?.isCompleted === true;
+  const button = t(inProgress ? 'topic.learn.resume' : completed ? 'topic.learn.again' : 'topic.learn.cta');
+  const steps = inProgress && t('topic.learn.steps', { done: inProgress.completedCount, total: inProgress.total });
+  const state = steps ?? (completed ? t('course.done') : null);
   return (
-    <View style={[styles.hero, { backgroundColor: colors.surfaceStrong, borderColor: withAlpha(colors.text, 0.08), shadowColor: '#000' }]}>
-      <View style={[styles.eyebrow, { backgroundColor: withAlpha(colors.text, 0.06) }]}>
-        <Text style={[styles.mono, { color: colors.textSecondary }]}>{t('topic.learn.eyebrow')}</Text>
-      </View>
-      <View style={styles.heroText}>
-        <Text style={[displayFont(30), { color: colors.text, letterSpacing: -0.5 }]}>{t('topic.learn.title')}</Text>
-        <Text style={[appFont(15), { color: colors.textSecondary }]}>
-          {resuming ? t('topic.learn.resumeSubtitle', { step: resumeStep, total: totalSteps ?? resumeStep }) : t('topic.learn.subtitle')}
-        </Text>
-      </View>
-      <View style={[styles.heroButton, { backgroundColor: colors.text }]}>
-        <Text style={[appFont(16, 'semibold'), { color: colors.background }]}>{t(resuming ? 'topic.learn.resume' : 'topic.learn.cta')}</Text>
-        <Icon name={icons.forward} size={18} color={colors.background} />
-      </View>
-    </View>
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={[t('topic.learn.title'), t('topic.learn.subtitle'), state, button].filter(Boolean).join(', ')}
+      onPress={onPress}>
+      <SectionSurface style={styles.hero}>
+        <View style={styles.heroHead}>
+          <Text style={[displayFont(28), styles.heroTitle, { color: c.ink }]}>{t('topic.learn.title')}</Text>
+          {illustration && fontScale < 1.5 && <CourseIllustration name={illustration} width={drawing} />}
+        </View>
+        <Text style={[appFont(15), { color: c.secondary }]}>{t('topic.learn.subtitle')}</Text>
+        {inProgress ? (
+          <View style={styles.heroProgress}>
+            <View style={styles.between}>
+              <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>{steps}</Text>
+              <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>{Math.round(inProgress.fraction * 100)} %</Text>
+            </View>
+            <SegmentedProgressBar completed={0} total={1} partial={inProgress.fraction} track={withAlpha(c.accent, 0.2)} />
+          </View>
+        ) : (
+          completed && (
+            <View style={styles.done}>
+              <DoneMark />
+              <Text style={[appFont(14, 'semibold'), { color: c.ink }]}>{t('course.done')}</Text>
+            </View>
+          )
+        )}
+        <HomeActionButton title={button} />
+      </SectionSurface>
+    </PressableScale>
   );
 }
 
-export function TopicActionTile({
-  icon,
-  tint,
-  number,
-  title,
-  subtitle,
-}: {
-  icon: IconName;
-  tint: string;
-  number: string;
-  title: string;
-  subtitle: string;
-}) {
-  const { colors } = useTheme();
+/** Kleine Kachel (Zusammenfassung / Übungen). */
+export function TopicActionTile({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress: () => void }) {
+  const c = useHomeColors();
+  const p = useCourseColors();
   return (
-    <View style={[styles.tile, { backgroundColor: colors.surfaceStrong, borderColor: withAlpha(colors.text, 0.08) }]}>
-      <View style={styles.tileHead}>
-        <Icon name={icon} size={22} color={tint} />
-        <Text style={[styles.mono, { color: withAlpha(colors.textSecondary, 0.7) }]}>{number}</Text>
+    <TileButton accessibilityLabel={`${title}, ${subtitle}`} onPress={onPress} style={styles.flex}>
+      <View style={styles.tile}>
+        <View style={styles.between}>
+          <Icon name={icon} size={24} color={p.formula} />
+          <TileArrow />
+        </View>
+        <View style={styles.tileText}>
+          <Text style={[appFont(15, 'bold'), { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {title}
+          </Text>
+          <Text style={[appFont(13), { color: c.secondary }]}>{subtitle}</Text>
+        </View>
       </View>
-      <View style={styles.tileText}>
-        <Text style={[appFont(15, 'bold'), { color: colors.text }]} numberOfLines={2}>
-          {title}
-        </Text>
-        <Text style={[appFont(13), { color: colors.textSecondary }]} numberOfLines={3}>
-          {subtitle}
-        </Text>
+    </TileButton>
+  );
+}
+
+/**
+ * Was der Nutzer zu diesem Thema aus UniMathe 1.0 mitbringt; fehlt, wenn es nichts zu sagen gibt.
+ * Der alte Stand zählt nicht in den neuen; wer den Stoff kann, hakt das Thema hier selbst ab.
+ */
+export function EarlierProgressCard({ topicId }: { topicId: string }) {
+  const c = useHomeColors();
+  const lang = useLang();
+  const t = useT();
+  const earlier = useEarlierLesson(topicId);
+  const known = useKnownChapters(topicId).length;
+  const completed = useLessonStatus(topicId)?.isCompleted === true;
+  if (!earlier) return null;
+
+  const title = plainText(earlier.title, lang);
+  const { entry } = earlier;
+  const before = entry.isCompleted
+    ? t('topic.earlier.completed', { title })
+    : t('topic.earlier.reached', { title, step: entry.furthestStep + 1, total: entry.total });
+  const since = known > 0 ? t('topic.earlier.known', { known, count: catalogTile(topicId)?.chapters.length ?? known }) : t('topic.earlier.rewritten');
+
+  const action = (label: string, icon: IconName, onPress: () => void) => (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+      <Icon name={icon} size={20} color={c.accentText} />
+      <Text style={[appFont(14, 'semibold'), styles.flex, { color: c.accentText }]}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <HomeCard radius={22} style={styles.earlier}>
+      <Text style={[appFont(15, 'bold'), { color: c.ink }]} accessibilityRole="header">
+        {t('topic.earlier.title')}
+      </Text>
+      <Text style={[appFont(14), { color: c.secondary }]}>{`${before} ${since}`}</Text>
+      <View>
+        {earlier.isArchived &&
+          action(t('topic.earlier.open'), archiveIcon, () =>
+            router.push({ pathname: '/lesson/[topicId]', params: { topicId: earlier.topicId, archive: '1' } }),
+          )}
+        {action(t(completed ? 'topic.earlier.markOpen' : 'topic.earlier.markDone'), completed ? icons.undo : icons.finish, () =>
+          setLessonCompleted(lang, topicId, !completed),
+        )}
       </View>
+    </HomeCard>
+  );
+}
+
+/** Seite einer Kachel, deren Lektion noch entsteht: was sie behandeln wird. */
+export function PreparedTopicCard({ tile }: { tile: CatalogTile }) {
+  const c = useHomeColors();
+  const p = useCourseColors();
+  const lang = useLang();
+  const t = useT();
+  return (
+    <View style={[styles.prepared, { backgroundColor: p.tile, borderColor: p.sectionBorder }]}>
+      <TileFormula tileId={tile.id} color={p.formula} />
+      <View style={styles.preparedText}>
+        <Text style={[appFont(20, 'bold'), { color: c.ink }]}>{t('topic.prepared.title')}</Text>
+        <Text style={[appFont(15), { color: c.secondary }]}>{t('topic.prepared.text')}</Text>
+      </View>
+      {tile.topicIds.map((id) => {
+        const topic = curriculumTopic(id);
+        return (
+          topic && (
+            <View key={id} style={styles.done}>
+              <Icon name={icons.clockOutline} size={18} color={c.ink} />
+              <Text style={[appFont(15, 'semibold'), styles.flex, { color: c.ink }]}>{topic[lang]}</Text>
+            </View>
+          )
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  courseCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    elevation: 3,
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  courseText: { flex: 1, gap: 4 },
-  subCard: {
-    height: 175,
-    alignItems: 'center',
-    borderRadius: 16,
-    borderWidth: 1,
-    elevation: 2,
-    shadowOpacity: 0.08,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  subBadge: { padding: 16 },
-  subTitle: { textAlign: 'center', paddingHorizontal: 8, paddingBottom: 8 },
-  hero: {
-    padding: 22,
-    gap: 16,
-    borderRadius: 26,
-    borderWidth: 1,
-    overflow: 'hidden',
-    elevation: 6,
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-  },
-  decoration: { position: 'absolute', top: -6, right: -10 },
-  eyebrow: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  mono: { fontFamily: monoFont, fontSize: 11 },
-  heroText: { gap: 6 },
-  heroButton: { height: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  tile: { minHeight: 164, padding: 16, borderRadius: 22, borderWidth: 1, justifyContent: 'space-between', gap: 20 },
-  tileHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.6 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  hero: { padding: 16, gap: 14 },
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroTitle: { flex: 1, letterSpacing: -0.5 },
+  heroProgress: { gap: 8 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tile: { flexGrow: 1, minHeight: 130, padding: 14, justifyContent: 'space-between', gap: 20 },
   tileText: { gap: 4 },
+  earlier: { padding: 16, paddingBottom: 6, gap: 10 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  prepared: { padding: 20, gap: 14, borderRadius: 22, borderWidth: 1 },
+  preparedText: { gap: 6 },
 });

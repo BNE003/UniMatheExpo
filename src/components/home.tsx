@@ -9,7 +9,8 @@ import Svg, { Circle, Defs, LinearGradient, Path, Pattern, Rect, Stop } from 're
 
 import { Icon, PressableScale } from '@/components/ui';
 import { icons, topicIcon, type IconName } from '@/content/icons';
-import type { Lang } from '@/content/types';
+import type { CatalogGlyph, Lang } from '@/content/types';
+import { catalogTile, courseIdOf, courseShortTitle } from '@/domain/catalog';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, fontFamilies, serifItalic, withAlpha } from '@/theme/tokens';
 
@@ -258,28 +259,35 @@ export function SegmentedProgressBar({
   fill,
   track,
   height = 6,
+  partial = 0,
 }: {
   completed: number;
   total: number;
   fill?: string;
   track?: string;
   height?: number;
+  /** Teilfortschritt (0…1) des Abschnitts nach den abgeschlossenen, z. B. eine begonnene Lektion */
+  partial?: number;
 }) {
   const c = useHomeColors();
   const on = fill ?? c.accent;
   const off = track ?? c.border;
+  const part = Math.min(Math.max(partial, 0), 1);
+  const bar = { height, borderRadius: height / 2 };
   if (total > 0 && total <= 16) {
     return (
       <View style={styles.segments}>
         {Array.from({ length: total }, (_, i) => (
-          <View key={i} style={{ flex: 1, height, borderRadius: height / 2, backgroundColor: i < completed ? on : off }} />
+          <View key={i} style={[bar, { flex: 1, backgroundColor: i < completed ? on : off, overflow: 'hidden' }]}>
+            {i === completed && part > 0 && <View style={[bar, { width: `${100 * part}%`, minWidth: height, backgroundColor: on }]} />}
+          </View>
         ))}
       </View>
     );
   }
   return (
-    <View style={{ height, borderRadius: height / 2, backgroundColor: off, overflow: 'hidden' }}>
-      <View style={{ width: `${(100 * completed) / Math.max(total, 1)}%`, height, borderRadius: height / 2, backgroundColor: on }} />
+    <View style={[bar, { backgroundColor: off, overflow: 'hidden' }]}>
+      <View style={[bar, { width: `${(100 * (completed + part)) / Math.max(total, 1)}%`, backgroundColor: on }]} />
     </View>
   );
 }
@@ -301,34 +309,13 @@ export function DeckMeter({ total, filled, onBlue = false, height = 8 }: { total
   return <SegmentedProgressBar completed={filled} total={Math.max(total, 1)} fill={fill} track={track} height={height} />;
 }
 
-/** Weiße Kapsel mit kleinem Symbol (CourseInfoChip). */
-export function InfoChip({ title, leading }: { title: string; leading: ReactNode }) {
-  const c = useHomeColors();
-  return (
-    <View style={[styles.infoChip, { backgroundColor: c.card, borderColor: c.border }]}>
-      {leading}
-      <Text style={[appFont(13.5, 'semibold'), { color: c.ink }]} numberOfLines={1}>
-        {title}
-      </Text>
-    </View>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Kurs- und Themensymbole
 
-/** Kurze Namen der Themenbereiche (CourseArea). */
-const AREA_TITLES: Record<string, Record<Lang, string>> = {
-  '1': { de: 'Grundlagen', en: 'Foundations' },
-  '2': { de: 'Analysis', en: 'Calculus' },
-  '3': { de: 'Lineare Algebra', en: 'Linear Algebra' },
-  '4': { de: 'Numerik', en: 'Numerical Analysis' },
-  '0': { de: 'Brückenkurs', en: 'Bridging Course' },
-};
-
-/** Bereich eines Themas: „1.3“ → „1“. */
-export const areaId = (topicId: string) => topicId.split('.')[0];
-export const areaTitle = (id: string, lang: Lang): string | undefined => AREA_TITLES[id]?.[lang];
+/** Kurs eines Themas laut Katalog: „1.3“ → „1“, „ana-fourier“ → „2“ (CourseArea). */
+export const areaId = courseIdOf;
+/** Kurzer Name eines Kurses, z. B. „Grundlagen“. */
+export const areaTitle = courseShortTitle;
 
 /** Blauer Kreis mit Verlauf und Schatten, Grundform aller Symbole. */
 export function GlyphCircle({ size, children }: { size: number; children: ReactNode }) {
@@ -392,64 +379,7 @@ export function MatrixGlyph({ size, color = '#FFFFFF' }: { size: number; color?:
   );
 }
 
-type GlyphStyle = 'symbol' | 'italic' | 'upright';
-
-/** Kurzzeichen der Themen (SubTopicSymbol.entry). */
-function topicGlyph(id: string, lang: Lang): [string, GlyphStyle] | undefined {
-  const en = lang === 'en';
-  const table: Record<string, [string, GlyphStyle]> = {
-    '1.1': ['∪', 'symbol'],
-    '1.2': ['⇒', 'symbol'],
-    '1.3': ['n+1', 'italic'],
-    '1.4': ['(a+b)²', 'italic'],
-    '1.5': [en ? 'gcd' : 'ggT', 'upright'],
-    '1.6': ['(G,·)', 'italic'],
-    '1.7': ['(R,+,·)', 'italic'],
-    '1.8': ['ℚ', 'symbol'],
-    '1.9': ['ℂ', 'symbol'],
-    '2.1': ['aₙ', 'italic'],
-    '2.2': ['lim', 'upright'],
-    '2.3': ['f′', 'italic'],
-    '2.4': ['∫', 'upright'],
-    '2.5': ['∂', 'upright'],
-    '3.1': ['ℝⁿ', 'symbol'],
-    '3.3': ['↦', 'symbol'],
-    '3.4': ['det', 'upright'],
-    '3.5': ['λ', 'italic'],
-    '4.1': ['0.1', 'upright'],
-    '4.2': ['κ', 'italic'],
-    '4.3': [en ? 'LU' : 'LR', 'upright'],
-    '4.4': ['‖x‖', 'italic'],
-    '4.5': ['QR', 'upright'],
-    '4.6': ['x⁽ᵏ⁾', 'italic'],
-    '4.7': ['f=0', 'italic'],
-    '4.8': ['J⁻¹', 'italic'],
-    '4.9': ['pₙ', 'italic'],
-    '4.10': ['S₃', 'italic'],
-    '4.11': ['∑wᵢ', 'italic'],
-    '4.12': ['λₘₐₓ', 'italic'],
-    '4.13': ['y′', 'italic'],
-    '4.14': ['Δt', 'italic'],
-    '0.1': ['1+2', 'upright'],
-    '0.2': ['√x', 'symbol'],
-    '0.3': ['2x+1', 'italic'],
-    '0.4': ['∑∏', 'symbol'],
-    '0.5': ['x=?', 'italic'],
-    '0.6': ['|x|', 'italic'],
-    '0.7': ['Ax=b', 'italic'],
-    '0.8': ['f(x)', 'italic'],
-    '0.9': ['x³', 'italic'],
-    '0.10': ['eˣ', 'italic'],
-    '0.11': ['sin', 'upright'],
-    '0.12': ['f″', 'italic'],
-    '0.13': ['∫dx', 'italic'],
-    '0.14': ['(x,y)', 'italic'],
-    '0.15': ['∀∃', 'symbol'],
-  };
-  return table[id];
-}
-
-function glyphFont(style: GlyphStyle, size: number): TextStyle {
+function glyphFont(style: CatalogGlyph['style'], size: number): TextStyle {
   switch (style) {
     case 'symbol':
       return { fontFamily: fontFamilies.semibold, fontSize: size };
@@ -460,17 +390,17 @@ function glyphFont(style: GlyphStyle, size: number): TextStyle {
   }
 }
 
-/** Mathematisches Kurzzeichen eines Themas; ohne Eintrag das Symbol aus dem Index (SubTopicSymbol). */
+/** Mathematisches Kurzzeichen eines Themas aus dem Katalog; ohne Eintrag das Symbol aus dem Index (SubTopicSymbol). */
 export function TopicSymbol({ topicId, icon, lang, size, color = '#FFFFFF' }: { topicId: string; icon: string; lang: Lang; size: number; color?: string }) {
-  if (topicId === '3.2') return <MatrixGlyph size={size * 0.5} color={color} />;
-  const entry = topicGlyph(topicId, lang);
-  if (!entry) return <Icon name={topicIcon(icon)} size={size * 0.36} color={color} />;
-  const [text, style] = entry;
+  if (topicId === '3.2' || topicId === 'la-matrizen') return <MatrixGlyph size={size * 0.5} color={color} />;
+  const glyph = catalogTile(topicId)?.glyph;
+  if (!glyph) return <Icon name={topicIcon(icon)} size={size * 0.36} color={color} />;
+  const text = glyph[lang];
   const scale = [0.46, 0.46, 0.38, 0.32, 0.27][Math.min([...text].length, 4)] ?? 0.23;
   const fontSize = size * ([...text].length > 4 ? 0.23 : scale);
   return (
     <Text
-      style={[glyphFont(style, fontSize), { color, lineHeight: fontSize * 1.25, paddingHorizontal: size * 0.06 }]}
+      style={[glyphFont(glyph.style, fontSize), { color, lineHeight: fontSize * 1.25, paddingHorizontal: size * 0.06 }]}
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.5}
@@ -491,6 +421,9 @@ export function TopicGlyph({ topicId, icon, lang, size = 50 }: { topicId: string
   );
 }
 
+/** Kursiv gesetzte Zeichen weiterer Kurse mit ihrer Größe */
+const COURSE_SIGNS: Record<string, [string, number]> = { '2': ['f(x)', 0.32], stoch: ['σ', 0.5], dgl: ['y′', 0.44], disk: ['n!', 0.38] };
+
 /** Rundes blaues Symbol eines Themenbereichs: ∀, f(x), Matrix, ≈, x² (CourseGlyph). */
 export function CourseGlyph({ area, icon = 'book.fill', size = 52 }: { area: string; icon?: string; size?: number }) {
   let glyph: ReactNode;
@@ -499,8 +432,13 @@ export function CourseGlyph({ area, icon = 'book.fill', size = 52 }: { area: str
       glyph = <Text style={[appFont(size * 0.42, 'semibold'), styles.white]} allowFontScaling={false}>∀</Text>;
       break;
     case '2':
-      glyph = <Text style={[serifItalic(size * 0.32), styles.white]} allowFontScaling={false}>f(x)</Text>;
+    case 'stoch':
+    case 'dgl':
+    case 'disk': {
+      const [sign, scale] = COURSE_SIGNS[area];
+      glyph = <Text style={[serifItalic(size * scale), styles.white]} allowFontScaling={false}>{sign}</Text>;
       break;
+    }
     case '3':
       glyph = <MatrixGlyph size={size * 0.5} />;
       break;
@@ -567,7 +505,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   segments: { flexDirection: 'row', gap: 4 },
-  infoChip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingHorizontal: 13, borderRadius: 17, borderWidth: 1 },
   matrix: { flexDirection: 'row', alignItems: 'center' },
   power: { flexDirection: 'row', alignItems: 'flex-start' },
   chevron: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

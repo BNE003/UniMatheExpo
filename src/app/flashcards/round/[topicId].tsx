@@ -13,7 +13,7 @@ import { ExamCircleButton } from '@/components/exam';
 import { HomeActionButton, HomeCard, HomePageBackground, SegmentedProgressBar } from '@/components/home';
 import { Icon } from '@/components/ui';
 import { icons, type IconName } from '@/content/icons';
-import { findTopic } from '@/content/load';
+import { findDeckTopic } from '@/content/load';
 import { FlashcardFace } from '@/features/flashcards/FlashcardFace';
 import { FlashcardPrimaryButton } from '@/features/flashcards/FlashcardPrimaryButton';
 import { useRoundSession } from '@/features/flashcards/sessions';
@@ -36,7 +36,7 @@ export default function FlashcardRoundScreen() {
   const deck = cardsForTopic(lang, topicId);
   const session = useRoundSession(deck, shuffle === '1');
   const [revealed, setRevealed] = useState(false);
-  const topicTitle = findTopic(topicId)?.topic.title[lang] ?? '';
+  const topicTitle = findDeckTopic(topicId)?.topic.title[lang] ?? '';
 
   // Nur nach einer gelungenen Runde nach einer Bewertung fragen, nicht nach einem Frust-Erlebnis.
   useSuccessHaptic(session.isFinished, () => {

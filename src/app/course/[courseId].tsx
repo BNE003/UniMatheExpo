@@ -1,158 +1,117 @@
 /**
- * Kursseite (SubTopicsView.swift): Kopf mit Rasterpapier, „Hier starten“-Karte und die Themen als Kacheln.
+ * Kursseite (CourseOverviewView.swift): blauer Kopf mit Suche, „Weiterlernen“ und je Abschnitt eine Karte.
+ * Abschnitte, Titel und Formeln kommen aus dem Katalog.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useDeferredValue, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  BlueGridCard,
-  CourseGlyph,
-  HomeActionButton,
-  HomeCard,
-  HomeColumn,
-  HomeHeader,
-  HomePageBackground,
-  HomePill,
-  InfoChip,
-  StatusBarFade,
-  TopicGlyph,
-  TopicSymbol,
-} from '@/components/home';
-import { Icon, PressableScale } from '@/components/ui';
-import { icons } from '@/content/icons';
 import { findCourse } from '@/content/load';
-import type { TopicEntry } from '@/content/types';
+import { catalogCourse } from '@/domain/catalog';
+import { courseSections, nextCourseTile, searchCourse } from '@/domain/courseOutline';
+import { isTopicCompleted } from '@/domain/learningPlan';
+import { CourseContinueCard, CourseSectionCard, useCountText } from '@/features/course/CourseSections';
+import { CourseSearchField } from '@/features/course/CourseSearchField';
+import { CourseColumn, CourseHeader, CourseStatusBar, HeaderPill, HeaderTitle, YellowTag } from '@/features/course/ui';
 import { useLang, useT } from '@/i18n';
-import { useHomeColors } from '@/theme/homeStyle';
-import { appFont, displayFont } from '@/theme/tokens';
-
-const openTopic = (topic: TopicEntry) => router.push({ pathname: '/topic/[topicId]', params: { topicId: topic.id } });
+import { useLearningPlan } from '@/storage/learningPlan';
+import { lessonStatus, useLessonProgress } from '@/storage/lessonProgress';
+import { useCourseColors, useHomeColors } from '@/theme/homeStyle';
+import { appFont } from '@/theme/tokens';
 
 export default function CourseScreen() {
   const { courseId } = useLocalSearchParams<{ courseId: string }>();
   const course = findCourse(courseId);
   const c = useHomeColors();
+  const p = useCourseColors();
   const lang = useLang();
   const t = useT();
-  const { width } = useWindowDimensions();
-  const wide = width >= 700;
+  const insets = useSafeAreaInsets();
+  const progress = useLessonProgress();
+  const plan = useLearningPlan();
+  const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  // Das Feld reagiert sofort, die Treffer folgen, sobald Zeit ist.
+  const { own, others } = searchCourse(courseId, useDeferredValue(query), lang);
 
-  if (!course) return <Text style={{ color: c.ink, padding: 24 }}>{t('common.loadError')}</Text>;
-  const first = course.topics[0];
-  const columns = wide ? 3 : 2;
+  const status = (id: string) => lessonStatus(id, lang, progress);
+  const isCompleted = (id: string) => status(id)?.isCompleted === true;
+  const countText = useCountText(isCompleted);
+
+  if (!course) return <Text style={{ color: c.ink, padding: 24, paddingTop: insets.top + 24 }}>{t('common.loadError')}</Text>;
+
+  const searching = query.trim() !== '';
+  // Beim Suchen bleibt nur das Suchfeld stehen, damit die Treffer über der Tastatur Platz haben.
+  const compact = searchFocused || searching;
+  const tiles = courseSections(courseId).flatMap((s) => s.allTiles);
+  const openPlanTiles = plan?.selectedTopicIds.filter((id) => !isTopicCompleted(plan, id)) ?? [];
+  const next = searching ? undefined : nextCourseTile(courseId, status, openPlanTiles);
+  const started = !!next && (status(next.id)?.isInProgress === true || tiles.some((tile) => isCompleted(tile.id)));
 
   return (
-    <View style={styles.flex}>
-      <HomePageBackground />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <HomeHeader top={12} bottom={24}>
+    <View style={[styles.flex, { backgroundColor: p.background }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        <CourseHeader>
           <View style={styles.headTop}>
-            <HomePill title={t('course.back')} onPress={() => router.back()} />
-            <CourseGlyph area={course.id} icon={course.icon} size={56} />
+            <HeaderPill title={t('course.back')} onPress={() => router.back()} />
+            <Text style={[appFont(14.5, 'semibold'), styles.count]}>{countText(tiles)}</Text>
           </View>
-          <Text style={[appFont(14, 'semibold'), styles.kicker, { color: c.secondary }]}>{t('course.kicker')}</Text>
-          <Text style={[displayFont(wide ? 46 : 36), styles.title, { color: c.ink }]} accessibilityRole="header">
-            {course.title[lang]}
-          </Text>
-          {!!course.description[lang] && (
-            <Text style={[appFont(16), styles.description, { color: c.secondary }]}>{course.description[lang]}</Text>
-          )}
-          <View style={styles.chips}>
-            <InfoChip
-              title={t('course.topicCount', { n: course.topics.length })}
-              leading={<Icon name={icons.list} size={12} color={c.accentText} />}
-            />
-            <InfoChip
-              title={t('course.stepByStep')}
-              leading={
-                <View style={[styles.one, { backgroundColor: c.yellow }]}>
-                  <Text style={[appFont(11, 'bold'), { color: c.navy }]}>1</Text>
-                </View>
-              }
-            />
-          </View>
-        </HomeHeader>
-
-        <HomeColumn style={styles.body}>
-          {first && (
-            <PressableScale
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/lesson/[topicId]', params: { topicId: first.id } })}>
-              <BlueGridCard radius={24} style={styles.start}>
-                <View style={styles.startSymbol}>
-                  <TopicSymbol topicId={first.id} icon={first.icon} lang={lang} size={54} color={c.accent} />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={[appFont(13, 'semibold'), styles.startKicker]} numberOfLines={1}>
-                    {t('course.startHere', { n: 1 })}
-                  </Text>
-                  <Text style={[appFont(18, 'bold'), styles.white]} numberOfLines={2}>
-                    {first.title[lang]}
-                  </Text>
-                </View>
-                <HomeActionButton title={t('course.start')} compact />
-              </BlueGridCard>
-            </PressableScale>
-          )}
-
-          <View style={styles.sectionHead}>
-            <Text style={[appFont(24, 'bold'), { color: c.ink }]} accessibilityRole="header">
-              {t('course.topics')}
-            </Text>
-            <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>{t('course.tapToOpen')}</Text>
-          </View>
-
-          <View style={styles.grid}>
-            {course.topics.map((topic) => (
-              <View key={topic.id} style={[styles.cell, { width: `${100 / columns}%` }]}>
-                <PressableScale accessibilityRole="button" onPress={() => openTopic(topic)} style={styles.flex}>
-                  <HomeCard style={styles.tile}>
-                    <View style={styles.tileHead}>
-                      <TopicGlyph topicId={topic.id} icon={topic.icon} lang={lang} size={50} />
-                      <Text style={[appFont(13, 'bold'), { color: c.secondary }]}>{String(topic.position).padStart(2, '0')}</Text>
-                    </View>
-                    <View style={styles.tileText}>
-                      <Text style={[appFont(17, 'bold'), { color: c.ink }]} numberOfLines={3}>
-                        {topic.title[lang]}
-                      </Text>
-                      <View style={styles.tileCta}>
-                        <Text style={[appFont(13.5, 'semibold'), { color: c.accentText }]} numberOfLines={1}>
-                          {t('course.tileCta')}
-                        </Text>
-                        <Icon name={icons.chevronRight} size={10} color={c.accentText} />
-                      </View>
-                    </View>
-                  </HomeCard>
-                </PressableScale>
+          {!compact && (
+            <View>
+              <HeaderTitle title={course.title[lang]} size={38} top={12} />
+              <View style={styles.question}>
+                <YellowTag text={t('course.question')} large />
               </View>
-            ))}
-          </View>
-        </HomeColumn>
+            </View>
+          )}
+          <CourseSearchField
+            key="search"
+            value={query}
+            placeholder={catalogCourse(courseId)?.searchPrompt?.[lang] ?? t('course.search')}
+            onChange={setQuery}
+            onFocusChange={setSearchFocused}
+          />
+        </CourseHeader>
+
+        <CourseColumn style={styles.body}>
+          {next && <CourseContinueCard tile={next} title={t(started ? 'course.continue' : 'course.startHere')} />}
+          {own.map((section) => (
+            <CourseSectionCard key={section.group.id} section={section} isCompleted={isCompleted} />
+          ))}
+          {others.length > 0 && (
+            <Text style={[appFont(16, 'bold'), styles.others, { color: c.ink }]} accessibilityRole="header">
+              {t('course.otherCourses')}
+            </Text>
+          )}
+          {others.map((section) => (
+            // Abschnitte verschiedener Kurse können gleich heißen.
+            <CourseSectionCard key={`${section.tiles[0].course}/${section.group.id}`} section={section} isCompleted={isCompleted} />
+          ))}
+          {own.length === 0 && others.length === 0 && (
+            <View style={styles.empty} accessibilityLiveRegion="polite">
+              <Text style={[appFont(18, 'bold'), styles.center, { color: c.ink }]}>{t('course.noResult')}</Text>
+              <Text style={[appFont(15), styles.center, { color: c.secondary }]}>{t('course.noResultHint')}</Text>
+            </View>
+          )}
+        </CourseColumn>
       </ScrollView>
-      <StatusBarFade />
+      <CourseStatusBar />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  white: { color: '#FFFFFF' },
-  scroll: { paddingBottom: 120 },
-  headTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { marginTop: 22 },
-  title: { marginTop: 4 },
-  description: { marginTop: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  one: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  body: { paddingTop: 24 },
-  start: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
-  startSymbol: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  startKicker: { color: 'rgba(255, 255, 255, 0.85)' },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4, marginTop: 30, marginBottom: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -7 },
-  cell: { padding: 7 },
-  tile: { flex: 1, minHeight: 168, padding: 16, justifyContent: 'space-between', gap: 16 },
-  tileHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  tileText: { gap: 6 },
-  tileCta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  center: { textAlign: 'center' },
+  headTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  count: { color: '#FFFFFF', flexShrink: 1, textAlign: 'right' },
+  question: { marginTop: 8 },
+  body: { gap: 15 },
+  others: { paddingHorizontal: 8 },
+  empty: { alignItems: 'center', gap: 6, paddingHorizontal: 24, paddingVertical: 40 },
 });

@@ -1,0 +1,60 @@
+--- a/Review/ReviewTracking.swift
++++ b/Review/ReviewTracking.swift
+@@ -51,7 +51,8 @@
+ }
+ 
+ extension EnvironmentValues {
+-    @Entry var lessonInteraction: LessonInteractionReporter?
++    private struct LIKey: EnvironmentKey { static let defaultValue: LessonInteractionReporter? = nil }
++    var lessonInteraction: LessonInteractionReporter? { get { self[LIKey.self] } set { self[LIKey.self] = newValue } }
+ }
+ 
+ /// Merkt sich im Arbeitsspeicher, was im sichtbaren Schritt geschieht. Gezählt und gesichert wird erst beim
+--- a/Views/LessonBinomialVisuals.swift
++++ b/Views/LessonBinomialVisuals.swift
+@@ -508,7 +508,7 @@
+ 
+     private static func turned(_ p: CGPoint, _ degrees: Double) -> CGPoint {
+         let t: Double = degrees * .pi / 180
+-        let c: Double = Foundation.cos(t), s: Double = Foundation.sin(t)
++        let c: Double = cos(t), s: Double = sin(t)
+         let px = Double(p.x), py = Double(p.y)
+         return CGPoint(x: px * c - py * s, y: px * s + py * c)
+     }
+--- a/Views/LessonProofVisuals.swift
++++ b/Views/LessonProofVisuals.swift
+@@ -27,22 +27,22 @@
+     }
+ 
+     /// Legt auf die freien Felder so viele Platten wie möglich, jedes Mal in anderer Anordnung.
++    static func place(_ field: Int, _ free: Set<Int>, _ partner: inout [Int: Int], _ visited: inout Set<Int>) -> Bool {
++        for next in neighbours(field).shuffled() where free.contains(next) && !visited.contains(next) {
++            visited.insert(next)
++            let other = partner[next]
++            if other == nil || place(other!, free, &partner, &visited) {
++                partner[next] = field
++                return true
++            }
++        }
++        return false
++    }
+     static func fill(_ free: Set<Int>) -> [[Int]] {
+         var partner: [Int: Int] = [:]
+-        func place(_ field: Int, _ visited: inout Set<Int>) -> Bool {
+-            for next in neighbours(field).shuffled() where free.contains(next) && !visited.contains(next) {
+-                visited.insert(next)
+-                let other = partner[next]
+-                if other == nil || place(other!, &visited) {
+-                    partner[next] = field
+-                    return true
+-                }
+-            }
+-            return false
+-        }
+         for field in free.filter(isYellow).shuffled() {
+             var visited: Set<Int> = []
+-            _ = place(field, &visited)
++            _ = place(field, free, &partner, &visited)
+         }
+         return partner.map { [$0.key, $0.value] }
+     }

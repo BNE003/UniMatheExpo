@@ -20,32 +20,36 @@ import {
   PlanGradientFill,
   SegmentedProgressBar,
   StatusBarFade,
-  areaId,
-  areaTitle,
 } from '@/components/home';
 import { Icon, PressableScale } from '@/components/ui';
 import { icons } from '@/content/icons';
 import { findTopic, manifest } from '@/content/load';
-import type { Lang, TopicEntry } from '@/content/types';
+import type { CurriculumTopic, Lang, TopicEntry } from '@/content/types';
+import { courseIdOf, courseShortTitle, isBridgeCourse } from '@/domain/catalog';
 import {
   PLAN_TEMPLATES,
   findTemplate,
+  isRefresherTopic,
   isTopicCompleted,
   leafTopics,
   matchingTemplate,
   nextTopicId,
   templateTopicIds,
   topicProgress,
+  wasCompletedBefore,
   type PlanTemplate,
 } from '@/domain/learningPlan';
 import { useLang, useT } from '@/i18n';
-import { deletePlan, savePlan, setTopicCompleted, useLearningPlan } from '@/storage/learningPlan';
+import { deletePlan, nextTopicPartial, planMissingTopics, savePlan, useLearningPlan } from '@/storage/learningPlan';
+import { lessonStatus, setLessonCompleted, useLessonProgress, type LessonStatus } from '@/storage/lessonProgress';
 import { useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont, serifItalic, withAlpha } from '@/theme/tokens';
 import { haptics } from '@/features/haptics';
 
 const courses = manifest.courses;
 const allTopics = leafTopics(courses);
+/** Themen hinter „Alle auswählen“. Den Brückenkurs wählt man nur selbst dazu. */
+const bulkTopicIds = allTopics.map((topic) => topic.id).filter((id) => !isBridgeCourse(id));
 const chaptersOf = (topic: TopicEntry, lang: Lang) => topic.stats.lessonChapters?.[lang] || undefined;
 const chapterTotal = (topics: readonly TopicEntry[], lang: Lang) => topics.reduce((sum, t) => sum + (chaptersOf(t, lang) ?? 0), 0);
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -131,7 +135,7 @@ function Builder({
   const lang = useLang();
   const t = useT();
   const insets = useSafeAreaInsets();
-  const allSelected = selected.size > 0 && allTopics.every((topic) => selected.has(topic.id));
+  const allSelected = selected.size > 0 && bulkTopicIds.every((id) => selected.has(id));
   const template = matchingTemplate(selected, courses);
   const visibleCourses = areaFilter ? courses.filter((course) => course.id === areaFilter) : courses;
   const count = selected.size;
@@ -177,7 +181,7 @@ function Builder({
               accessibilityRole="button"
               hitSlop={8}
               onPress={() => {
-                setSelected(allSelected ? new Set() : new Set(allTopics.map((topic) => topic.id)));
+                setSelected(allSelected ? new Set() : new Set([...selected, ...bulkTopicIds]));
               }}>
               <Text style={[appFont(16, 'semibold'), { color: c.accentText }]}>{t(allSelected ? 'plan.deselectAll' : 'plan.selectAll')}</Text>
             </Pressable>
@@ -227,7 +231,7 @@ function Builder({
             {courses.map((course) => (
               <Chip
                 key={course.id}
-                title={areaTitle(course.id, lang) ?? course.title[lang]}
+                title={courseShortTitle(course.id, lang) ?? course.title[lang]}
                 isSelected={areaFilter === course.id}
                 onPress={() => {
                   setAreaFilter(course.id);
@@ -245,7 +249,7 @@ function Builder({
                 <View style={styles.areaHead}>
                   <CourseGlyph area={course.id} icon={course.icon} size={32} />
                   <Text style={[appFont(19, 'bold'), styles.flex, { color: c.ink }]} accessibilityRole="header">
-                    {areaTitle(course.id, lang) ?? course.title[lang]}
+                    {courseShortTitle(course.id, lang) ?? course.title[lang]}
                   </Text>
                   <Pressable
                     accessibilityRole="button"
@@ -396,9 +400,12 @@ function Overview({ onEdit }: { onEdit: () => void }) {
   const plan = useLearningPlan();
   const topics = (plan?.selectedTopicIds ?? []).map((id) => findTopic(id)?.topic).filter((topic): topic is TopicEntry => !!topic);
   const progress = topicProgress(plan);
+  const lessons = useLessonProgress();
+  const module = plan?.module;
+  const missing = planMissingTopics(plan);
   const nextId = nextTopicId(plan);
   const chapters = chapterTotal(topics, lang);
-  const title = findTemplate(plan?.templateId)?.title[lang] ?? t('plan.yourPlan');
+  const title = findTemplate(plan?.templateId)?.title[lang] ?? module?.title ?? t('plan.yourPlan');
 
   /** Lange drücken: als erledigt bzw. offen markieren (contextMenu). */
   const markMenu = (topic: TopicEntry, done: boolean) =>
@@ -406,7 +413,7 @@ function Overview({ onEdit }: { onEdit: () => void }) {
       { text: t('plan.cancel'), style: 'cancel' },
       { text: t(done ? 'plan.markOpen' : 'plan.markDone'), onPress: () => {
           if (!done) haptics.success();
-          setTopicCompleted(topic.id, !done);
+          setLessonCompleted(lang, topic.id, !done);
         },
       },
     ]);
@@ -419,8 +426,8 @@ function Overview({ onEdit }: { onEdit: () => void }) {
             <HomePill title={t('plan.home')} onPress={goBack} />
             <HomePill title={t('plan.editTopics')} icon={icons.pencil} onPress={onEdit} />
           </View>
-          <Text style={[appFont(14, 'semibold'), styles.kicker, { color: c.secondary }]}>{t('home.title')}</Text>
-          <Text style={[displayFont(36), styles.title, { color: c.ink }]} accessibilityRole="header">
+          <Text style={[appFont(14, 'semibold'), styles.kicker, { color: c.secondary }]}>{module ? [module.university, module.lecturer].filter(Boolean).join(' · ') : t('home.title')}</Text>
+          <Text style={[displayFont(module ? 30 : 36), styles.title, { color: c.ink }]} accessibilityRole="header">
             {title}
           </Text>
           <HomeCard radius={20} style={styles.progressCard}>
@@ -430,17 +437,19 @@ function Overview({ onEdit }: { onEdit: () => void }) {
               </Text>
               {chapters > 0 && <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>{t('plan.chapters', { n: chapters })}</Text>}
             </View>
-            <SegmentedProgressBar completed={progress.completed} total={progress.total} />
+            <SegmentedProgressBar completed={progress.completed} total={progress.total} partial={nextTopicPartial(plan, lang, lessons)} />
           </HomeCard>
         </HomeHeader>
 
         <HomeColumn style={styles.overviewBody}>
-          <View style={[styles.sectionHead, styles.inset]}>
-            <Text style={[appFont(22, 'bold'), { color: c.ink }]} accessibilityRole="header">
-              {t('home.topics')}
-            </Text>
-            <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>{t('plan.topicCount', { n: topics.length })}</Text>
-          </View>
+          {topics.length > 0 && (
+            <View style={[styles.sectionHead, styles.inset]}>
+              <Text style={[appFont(22, 'bold'), { color: c.ink }]} accessibilityRole="header">
+                {t('home.topics')}
+              </Text>
+              <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>{t('plan.topicCount', { n: topics.length })}</Text>
+            </View>
+          )}
           {topics.map((topic, index) => {
             const done = isTopicCompleted(plan, topic.id);
             return (
@@ -450,14 +459,53 @@ function Overview({ onEdit }: { onEdit: () => void }) {
                 topic={topic}
                 isCompleted={done}
                 isNext={topic.id === nextId}
+                isRefresher={!!plan && isRefresherTopic(plan, topic.id)}
+                wasDoneBefore={wasCompletedBefore(plan, topic.id)}
+                lesson={lessonStatus(topic.id, lang, lessons)}
                 onPress={() => router.push({ pathname: '/lesson/[topicId]', params: { topicId: topic.id } })}
                 onLongPress={() => markMenu(topic, done)}
               />
             );
           })}
+          {missing.length > 0 && <UpcomingSection topics={missing} isFirst={topics.length === 0} />}
         </HomeColumn>
       </ScrollView>
     </Animated.View>
+  );
+}
+
+/** Themen des Moduls, zu denen es noch keine Lektion gibt. */
+function UpcomingSection({ topics, isFirst }: { topics: CurriculumTopic[]; isFirst: boolean }) {
+  const c = useHomeColors();
+  const lang = useLang();
+  const t = useT();
+  return (
+    <View style={[styles.upcoming, !isFirst && styles.top18]}>
+      <View style={[styles.inset, styles.upcomingHead]}>
+        <View style={styles.sectionHead}>
+          <Text style={[appFont(22, 'bold'), { color: c.ink }]} accessibilityRole="header">
+            {t('plan.later')}
+          </Text>
+          <Text style={[appFont(13, 'semibold'), { color: c.secondary }]}>
+            {topics.length === 1 ? t('plan.topicCountOne') : t('plan.topicCount', { n: topics.length })}
+          </Text>
+        </View>
+        <Text style={[appFont(14), { color: c.secondary }]}>{t('plan.laterText')}</Text>
+      </View>
+      <HomeCard radius={22}>
+        {topics.map((topic, index) => (
+          <View key={topic.id}>
+            {index > 0 && <View style={[styles.divider, { backgroundColor: c.border }]} />}
+            <View style={styles.upcomingRow} accessible>
+              <View style={[styles.clock, { backgroundColor: c.background }]}>
+                <Icon name={icons.clockOutline} size={15} color={c.secondary} />
+              </View>
+              <Text style={[appFont(15.5, 'semibold'), styles.flex, { color: c.secondary }]}>{topic[lang]}</Text>
+            </View>
+          </View>
+        ))}
+      </HomeCard>
+    </View>
   );
 }
 
@@ -467,6 +515,9 @@ function PlanTopicRow({
   topic,
   isCompleted,
   isNext,
+  isRefresher,
+  wasDoneBefore,
+  lesson,
   onPress,
   onLongPress,
 }: {
@@ -474,17 +525,25 @@ function PlanTopicRow({
   topic: TopicEntry;
   isCompleted: boolean;
   isNext: boolean;
+  isRefresher: boolean;
+  /** In UniMathe 1.0 abgehakt, zählt hier nicht mit */
+  wasDoneBefore: boolean;
+  lesson: LessonStatus | undefined;
   onPress: () => void;
   onLongPress: () => void;
 }) {
   const c = useHomeColors();
   const lang = useLang();
   const t = useT();
-  const area = areaTitle(areaId(topic.id), lang);
+  // Mit zwei Schildchen bleibt für den Kursnamen kein Platz.
+  const area = isNext && isRefresher ? undefined : courseShortTitle(courseIdOf(topic.id), lang);
+  const started = !isCompleted && lesson?.isInProgress ? lesson : undefined;
   const chapters = chaptersOf(topic, lang);
   const meta = isCompleted
     ? t('plan.completed')
-    : chapters !== undefined
+    : started
+      ? t('plan.stepsSeen', { done: started.completedCount, total: started.total, percent: Math.round(started.fraction * 100) })
+      : chapters !== undefined
       ? `${t('plan.chapters', { n: chapters })} · ${t('plan.kind')}`
       : t('plan.kind');
 
@@ -506,7 +565,7 @@ function PlanTopicRow({
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${number}. ${topic.title[lang]}, ${meta}${isNext ? `, ${t('plan.upNext')}` : ''}`}
+      accessibilityLabel={`${number}. ${topic.title[lang]}, ${meta}${isNext ? `, ${t('plan.upNext')}` : ''}${isRefresher ? `, ${t('plan.refresher')}` : ''}${wasDoneBefore ? `, ${t('plan.doneBefore')}` : ''}`}
       accessibilityHint={t(isCompleted ? 'plan.markOpen' : 'plan.markDone')}
       accessibilityActions={[{ name: 'longpress', label: t(isCompleted ? 'plan.markOpen' : 'plan.markDone') }]}
       onAccessibilityAction={onLongPress}
@@ -520,11 +579,27 @@ function PlanTopicRow({
             {isNext && (
               <Text style={[appFont(11, 'bold'), styles.nextPill, { color: c.navy, backgroundColor: c.yellow }]}>{t('plan.upNext')}</Text>
             )}
+            {isRefresher && (
+              <Text style={[appFont(11, 'bold'), styles.nextPill, { color: c.accentText, backgroundColor: c.accentSoft }]}>{t('plan.refresher')}</Text>
+            )}
           </View>
           <Text style={[appFont(17, 'bold'), { color: c.ink }]}>{topic.title[lang]}</Text>
           <Text style={[appFont(13), { color: c.secondary }]} numberOfLines={1}>
             {meta}
           </Text>
+          {wasDoneBefore && (
+            <View style={styles.doneBefore}>
+              <Icon name={icons.check} size={13} color={c.accentText} />
+              <Text style={[appFont(12.5, 'semibold'), styles.shrink, { color: c.accentText }]} numberOfLines={1}>
+                {t('plan.doneBefore')}
+              </Text>
+            </View>
+          )}
+          {started && (
+            <View style={styles.top5}>
+              <SegmentedProgressBar completed={0} total={1} height={4} partial={started.fraction} />
+            </View>
+          )}
         </View>
         <View style={[styles.chevron, { backgroundColor: c.background }]}>
           <Icon name={icons.chevronRight} size={13} color={c.secondary} />
@@ -541,7 +616,9 @@ const styles = StyleSheet.create({
   white: { color: '#FFFFFF' },
   upright: { fontStyle: 'normal' },
   top3: { marginTop: 3 },
+  top5: { marginTop: 5 },
   top12: { marginTop: 12 },
+  top18: { marginTop: 18 },
   inset: { paddingHorizontal: 4 },
   headTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   kicker: { marginTop: 26 },
@@ -572,5 +649,11 @@ const styles = StyleSheet.create({
   badge: { width: 46, height: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nextPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 9, overflow: 'hidden' },
+  doneBefore: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  upcoming: { gap: 12 },
+  upcomingHead: { gap: 4 },
+  upcomingRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingVertical: 11 },
+  clock: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 60 },
   chevron: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

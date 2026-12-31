@@ -5,20 +5,26 @@
  *   npm run import-content -- --swift-repo /pfad/zu/UniMatheApp
  *   npm run import-content -- --update-ids     # bewusst geänderte Aufgaben-IDs übernehmen
  *
- * Ergebnis:
- *   assets/content/manifest.json                    Kurse, Themen (stabile IDs), Klausuren, Quell-Commit
- *   assets/content/<lang>/<themen-id>/lesson.json    Schritt-für-Schritt-Erklärung (beispiele/)
- *   assets/content/<lang>/<themen-id>/exercises.json Übungen (aufgaben/)
- *   assets/content/<lang>/<id>/summary.json          Zusammenfassung (lerninhalt/), auch für Kurse
- *   assets/content/<lang>/exams/<klausur>.json       Probeklausuren (klausuren/)
- *   assets/content/<lang>/flashcards.json            Karteikarten je Thema (karteikarten/karteikarten.json)
- *   src/content/generated/registry.ts                statische require()-Liste für Metro
- *   docs/content-import-report.md                    Prüfbericht
- *   tools/content-ids.lock.json                      Titel je stabiler Aufgaben-ID (ID-Stabilität)
+ * Ergebnis (assets/content/):
+ *   manifest.json                       Kurse, sichtbare und abgelöste Themen, Klausuren, Quell-Commit
+ *   catalog.json                        katalog.json ohne Entwürfe
+ *   curriculum.json                     Themen der Modulpläne (themen.json)
+ *   progressMigration.json              migration_1_to_2.json
+ *   legacySteps.json                    fortschritt_v1.json
+ *   formulas/<kachel-id>.json           gesetzte Kachel-Formel als SVG in currentColor
+ *   <lang>/lessons/<datei>.json         Schritt-für-Schritt-Lektionen (beispiele/), auch fürs Archiv
+ *   <lang>/exercises/<datei>.json       Übungen (aufgaben/), auch fürs Archiv
+ *   <lang>/summaries/<datei>.json       Zusammenfassungen (lerninhalt/), auch für Kurse
+ *   <lang>/exams/<klausur>.json         Probeklausuren (klausuren/)
+ *   <lang>/flashcards.json              Karteikarten je Thema (karteikarten/karteikarten.json)
+ *   <lang>/searchTerms.json             Suchbegriffe je Kachel (suche.json)
+ *   <lang>/stepIds.json                 Schritt-IDs je Kachel, wie die App sie zeigt
+ * Dazu: src/content/generated/registry.ts (statische require()-Liste für Metro),
+ *   docs/content-import-report.md (Prüfbericht), tools/content-ids.lock.json (Titel je stabiler Aufgaben-ID).
  *
- * Die Zuordnung Thema → Datei bildet genau die Suchlogik der iOS-App nach
- * (ContentView.swift: loadExercises, loadExample, courseFileStem; ÜbungsklausurenView.swift).
- * Die App selbst lädt danach nur noch über Themen-IDs.
+ * Welche Datei zu welcher Kachel gehört, steht im Katalog (Models/Catalog.swift). Dateien liegen nur einmal vor,
+ * auch wenn mehrere Kacheln sie benutzen. Entwürfe (`draft`) bleiben wie in der iOS-Store-Version draußen:
+ * Kacheln, Kapitel, Schritte, Übungen und Karteikarten. Geschrieben wird erst, wenn alle Prüfungen bestanden sind.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -27,15 +33,21 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
 
 import type {
+  Catalog,
+  CatalogTile,
   ContentManifest,
-  CourseEntry,
+  CurriculumTopic,
   Difficulty,
   ExamEntry,
+  ExerciseFile,
+  FormulaGraphic,
   Lang,
+  Lesson,
   Localized,
+  ProgressMigrationMap,
   TopicEntry,
 } from '../src/content/types';
-import { lessonChapters } from '../src/domain/lesson';
+import { cutLesson } from '../src/domain/excerpt';
 
 // ---------------------------------------------------------------------------
 // Konfiguration
@@ -60,7 +72,10 @@ const REGISTRY = join(ROOT, 'src/content/generated/registry.ts');
 const REPORT = join(ROOT, 'docs/content-import-report.md');
 const ID_LOCK = join(__dirname, 'content-ids.lock.json');
 const LANGS: Lang[] = ['de', 'en'];
-const CONTENT_DIRS = ['lerninhalt', 'beispiele', 'aufgaben', 'klausuren', 'karteikarten'];
+const CONTENT_PATHS = [
+  'lerninhalt', 'beispiele', 'aufgaben', 'klausuren', 'karteikarten', 'Assets.xcassets/Formeln',
+  'katalog.json', 'themen.json', 'suche.json', 'migration_1_to_2.json', 'fortschritt_v1.json',
+];
 
 // ---------------------------------------------------------------------------
 // Schemas (entsprechen den Swift-Decodable-Modellen)
@@ -74,7 +89,10 @@ const IndexSchema = z.object({
       id: z.string(),
       title: z.string(),
       filename: z.string(),
-      subTopics: z.array(z.object({ id: z.string(), title: z.string(), filename: z.string() })).nullish().transform(undef),
+      subTopics: z
+        .array(z.object({ id: z.string(), title: z.string(), filename: z.string().nullish().transform(undef) }))
+        .nullish()
+        .transform(undef),
     }),
   ),
 });
@@ -116,24 +134,55 @@ const LessonCheckSchema = z.object({
     .min(2),
 });
 
+const optional = <T extends z.ZodTypeAny>(schema: T) => schema.nullish().transform(undef);
+const uuid = z.string().uuid().transform((id) => id.toLowerCase());
+
+/** Aufgabe im Schritt (LessonTask in LessonTaskView.swift). Unlesbare Aufgaben entfallen wie in iOS. */
+const LessonTaskSchema = z.object({
+  type: z.enum(['drag', 'findError', 'exam']),
+  question: optional(z.string()),
+  solution: optional(z.string()),
+  layout: optional(z.enum(['lines', 'baskets', 'order'])),
+  tiles: optional(z.array(z.string())),
+  targets: optional(z.array(z.number().int())),
+  baskets: optional(z.array(z.string())),
+  hints: optional(z.array(z.object({ tile: z.number().int(), target: optional(z.number().int()), text: z.string() }))),
+  hint: optional(z.string()),
+  lines: optional(z.array(z.string())),
+  errorLine: optional(z.number().int()),
+  lineFeedback: optional(z.array(z.string())),
+  points: optional(z.number().int()),
+  tip: optional(z.string()),
+  parts: optional(z.array(z.object({ label: optional(z.string()), text: z.string() }))),
+  advice: optional(z.string()),
+  sketch: optional(z.string()),
+  entryTest: optional(z.boolean()),
+});
+
+const draft = optional(z.boolean());
+const published = <T extends { draft?: boolean }>(items: T[]) =>
+  items.filter((i) => i.draft !== true).map(({ draft: _, ...rest }) => rest);
+
 const LessonSchema = z.object({
-  id: z.string().nullish().transform(undef),
+  id: optional(z.string()),
   topic: z.string(),
   steps: z
     .array(
       z.object({
-        id: z.string(),
+        id: uuid,
         text: z.string(),
-        formula: z.string().nullish().transform(undef),
-        explanation: z.string().nullish().transform(undef),
-        section: z.string().nullish().transform(undef),
-        visual: z.string().nullish().transform(undef),
-        insight: z.string().nullish().transform(undef),
-        video: LessonVideoSchema.nullish().transform(undef),
-        check: LessonCheckSchema.nullish().transform(undef),
+        formula: optional(z.string()),
+        explanation: optional(z.string()),
+        section: optional(z.string()),
+        visual: optional(z.string()),
+        insight: optional(z.string()),
+        video: optional(LessonVideoSchema),
+        check: optional(LessonCheckSchema),
+        task: optional(z.unknown()),
+        draft,
       }),
     )
-    .min(1),
+    .transform(published),
 });
 
 const ExerciseSchema = z.object({
@@ -145,7 +194,85 @@ const ExerciseSchema = z.object({
   points: z.number(),
   solutionSteps: z.array(z.string()).min(1),
 });
-const ExerciseFileSchema = z.object({ exercises: z.array(ExerciseSchema).min(1) });
+const ExerciseFileSchema = z.object({
+  exercises: z
+    .array(ExerciseSchema.extend({ examTypical: optional(z.boolean()), video: optional(LessonVideoSchema), draft }))
+    .transform(published),
+});
+
+const LocalizedSchema = z.object({ de: z.string(), en: z.string() });
+const CatalogSchema = z.object({
+  courses: z.array(
+    z.object({
+      id: z.string(),
+      title: LocalizedSchema,
+      shortTitle: optional(LocalizedSchema),
+      groups: z
+        .array(z.object({ id: z.string(), illustration: z.string(), title: LocalizedSchema, shortTitle: LocalizedSchema }))
+        .nullish()
+        .transform((g) => g ?? []),
+      searchPrompt: optional(LocalizedSchema),
+    }),
+  ),
+  tiles: z.array(
+    z.object({
+      id: z.string(),
+      course: z.string(),
+      group: optional(z.string()),
+      title: LocalizedSchema,
+      cardTitle: optional(LocalizedSchema),
+      formula: optional(z.string()),
+      topicIds: z.array(z.string()).nullish().transform((t) => t ?? []),
+      keywords: optional(LocalizedSchema),
+      lesson: optional(LocalizedSchema),
+      exercises: optional(LocalizedSchema),
+      archive: optional(LocalizedSchema),
+      archiveLesson: optional(LocalizedSchema),
+      replaces: optional(z.string()),
+      steps: optional(z.array(z.tuple([uuid, uuid]))),
+      retired: optional(z.boolean()),
+      englishOutdated: optional(z.boolean()),
+      glyph: optional(LocalizedSchema.extend({ style: z.enum(['symbol', 'italic', 'upright']).catch('upright') })),
+      requires: z.array(z.string()),
+      exams: z.array(z.string()),
+      chapters: z
+        .array(
+          z.object({
+            id: z.string(),
+            title: LocalizedSchema,
+            topicIds: z.array(z.string()),
+            level: z.enum(['basic', 'standard', 'advanced']).catch('standard'),
+            minutes: z.number().int(),
+            firstStep: uuid,
+            draft,
+          }),
+        )
+        .transform(published),
+      draft,
+    }),
+  ),
+});
+
+const CurriculumSchema = z.object({
+  topics: z.array(
+    z.object({
+      id: z.string(),
+      de: z.string(),
+      en: z.string(),
+      requires: optional(z.array(z.string())),
+      tiles: optional(z.array(z.string())),
+      mentionedIn: optional(z.array(z.string())),
+    }),
+  ),
+});
+const SearchTermsSchema = z.record(z.object({ de: z.array(z.string()), en: z.array(z.string()) }).partial());
+const LegacyStepsSchema = z.record(z.array(uuid));
+const MigrationSchema = z.object({
+  version: z.number().int(),
+  steps: z.array(z.object({ from: z.string(), step: uuid, to: z.string(), newStep: uuid, video: optional(z.string()) })),
+  chapters: z.record(z.array(z.object({ topic: z.string(), lastStep: z.number().int() }))),
+  englishTotals: z.record(z.number().int()),
+});
 
 /** Text in beiden Sprachen oder ein String für beide (LocalizedText in Models/Flashcards.swift). */
 const LocalizedTextSchema = z.union([
@@ -169,8 +296,9 @@ const FlashcardFileSchema = z.object({
           answerFormula: LocalizedTextSchema.nullish().transform(undef),
           answer: LocalizedTextSchema.nullish().transform(undef),
           explanation: LocalizedTextSchema.nullish().transform(undef),
+          draft,
         }),
-      ),
+      ).transform(published),
     }),
   ),
 });
@@ -187,176 +315,6 @@ const ExamSchema = z.object({
   }),
   exercises: z.array(ExerciseSchema.extend({ difficulty: z.string() })).min(1),
 });
-
-// ---------------------------------------------------------------------------
-// Dateizuordnung wie in der iOS-App (ContentView.swift)
-
-/** ContentView.swift: normalizedFileName(from:) */
-function normalizedFileName(title: string): string {
-  return title
-    .toLowerCase()
-    .replaceAll('ä', 'ae')
-    .replaceAll('ö', 'oe')
-    .replaceAll('ü', 'ue')
-    .replaceAll('ß', 'ss')
-    .replaceAll(' ', '_')
-    .replace(/[^a-z0-9_]/g, '');
-}
-
-/** ContentView.swift: bridgeCourseFileStem(for:) */
-const BRIDGE_STEMS: Record<string, string> = {
-  'Zahlen & Rechengesetze': 'zahlen_und_rechengesetze',
-  'Numbers & Arithmetic': 'zahlen_und_rechengesetze',
-  'Potenzen, Wurzeln & Logarithmen': 'potenzen_wurzeln_logarithmen',
-  'Powers, Roots & Logarithms': 'potenzen_wurzeln_logarithmen',
-  'Terme & Umformungen': 'terme_und_termumformungen',
-  'Terms & Manipulation': 'terme_und_termumformungen',
-  'Summen- & Produktzeichen': 'summen_und_produktzeichen',
-  'Sum & Product Notation': 'summen_und_produktzeichen',
-  Gleichungen: 'gleichungen',
-  Equations: 'gleichungen',
-  'Ungleichungen & Beträge': 'ungleichungen_und_betraege',
-  'Inequalities & Absolute Values': 'ungleichungen_und_betraege',
-  'Lineare Gleichungssysteme': 'lineare_gleichungssysteme',
-  'Systems of Linear Equations': 'lineare_gleichungssysteme',
-  'Funktionen: Grundbegriffe': 'funktionen_grundbegriffe',
-  'Functions: Basics': 'funktionen_grundbegriffe',
-  'Polynome & rationale Funktionen': 'polynome_und_rationale_funktionen',
-  'Polynomials & Rational Functions': 'polynome_und_rationale_funktionen',
-  'e-Funktion & Logarithmus': 'exponential_und_logarithmusfunktionen',
-  'Exponential & Logarithmic Functions': 'exponential_und_logarithmusfunktionen',
-  Trigonometrie: 'trigonometrie',
-  Trigonometry: 'trigonometrie',
-  'Ableitungen & Kurvendiskussion': 'ableitungen_und_kurvendiskussion',
-  'Derivatives & Curve Sketching': 'ableitungen_und_kurvendiskussion',
-  'Integrale & Stammfunktionen': 'integrale_und_stammfunktionen',
-  'Integrals & Antiderivatives': 'integrale_und_stammfunktionen',
-  'Vektoren & Geometrie': 'vektoren_und_analytische_geometrie',
-  'Vectors & Geometry': 'vektoren_und_analytische_geometrie',
-  'Mathematische Sprache & Beweise': 'mathematische_sprache_und_beweise',
-  'Mathematical Language & Proofs': 'mathematische_sprache_und_beweise',
-};
-
-/** ContentView.swift: numericsFileStem(for:) */
-const NUMERICS_STEMS: Record<string, string> = {
-  'Gleitkommazahlen & Rundungsfehler': 'gleitkommazahlen_und_rundungsfehler',
-  'Floating-Point Numbers & Rounding Errors': 'gleitkommazahlen_und_rundungsfehler',
-  'Kondition & Stabilität': 'kondition_und_stabilitaet',
-  'Conditioning & Stability': 'kondition_und_stabilitaet',
-  'Gauß-Elimination & LR-Zerlegung': 'gauss_elimination_und_lr_zerlegung',
-  'Gaussian Elimination & LU Decomposition': 'gauss_elimination_und_lr_zerlegung',
-  'Normen & Matrixkondition': 'normen_und_matrixkondition',
-  'Norms & Matrix Condition': 'normen_und_matrixkondition',
-  'Ausgleichsrechnung & QR-Zerlegung': 'ausgleichsrechnung_und_qr_zerlegung',
-  'Least Squares & QR Decomposition': 'ausgleichsrechnung_und_qr_zerlegung',
-  'Iterative Löser für LGS': 'iterative_verfahren_fuer_lgs',
-  'Iterative Solvers for Linear Systems': 'iterative_verfahren_fuer_lgs',
-  Nullstellenverfahren: 'nichtlineare_gleichungen',
-  'Root-Finding Methods': 'nichtlineare_gleichungen',
-  'Newton-Verfahren für Systeme': 'nichtlineare_gleichungssysteme',
-  "Newton's Method for Systems": 'nichtlineare_gleichungssysteme',
-  Polynominterpolation: 'polynominterpolation',
-  'Polynomial Interpolation': 'polynominterpolation',
-  'Spline-Interpolation': 'spline_interpolation',
-  'Spline Interpolation': 'spline_interpolation',
-  'Numerische Integration': 'numerische_integration',
-  'Numerical Integration': 'numerische_integration',
-  'Eigenwerte numerisch': 'numerische_eigenwertberechnung',
-  'Computing Eigenvalues': 'numerische_eigenwertberechnung',
-  'Einschrittverfahren für DGL': 'einschrittverfahren_fuer_dgl',
-  'One-Step Methods for ODEs': 'einschrittverfahren_fuer_dgl',
-  'Steife DGL & Mehrschrittverfahren': 'steife_dgl_und_mehrschrittverfahren',
-  'Stiff ODEs & Multistep Methods': 'steife_dgl_und_mehrschrittverfahren',
-};
-
-function courseFileStem(title: string): string | undefined {
-  if (BRIDGE_STEMS[title]) return 'brueckenkurs_' + BRIDGE_STEMS[title];
-  if (NUMERICS_STEMS[title]) return 'numerik_' + NUMERICS_STEMS[title];
-  return undefined;
-}
-
-/** ContentView.swift: ExercisesView.loadExercises – switch topic.title */
-const EXERCISE_STEMS: Record<string, string> = {
-  'Mengen und Abbildungen': 'mengen_und_abbildungen',
-  'Sets and Mappings': 'mengen_und_abbildungen',
-  Logik: 'logik',
-  Logic: 'logik',
-  'Vollständige Induktion': 'vollstaendige_induktion',
-  'Mathematical Induction': 'vollstaendige_induktion',
-  'Binomische Formeln': 'binomische_formeln',
-  'Binomial Formulas': 'binomische_formeln',
-  'Größter gemeinsamer Teiler': 'groesster_gemeinsamer_teiler',
-  'Greatest Common Divisor': 'groesster_gemeinsamer_teiler',
-  Gruppen: 'gruppen',
-  Groups: 'gruppen',
-  Ringe: 'ringe',
-  Rings: 'ringe',
-  Körper: 'koerper',
-  Fields: 'koerper',
-  'Komplexe Zahlen': 'komplexe_zahlen',
-  'Complex Numbers': 'komplexe_zahlen',
-  'Folgen und Reihen': 'folgen_und_reihen',
-  'Sequences and Series': 'folgen_und_reihen',
-  Grenzwerte: 'grenzwerte',
-  Limits: 'grenzwerte',
-  Differentialrechnung: 'differentialrechnung',
-  'Differential Calculus': 'differentialrechnung',
-  Integralrechnung: 'integralrechnung',
-  'Integral Calculus': 'integralrechnung',
-  'Mehrdimensionale Analysis': 'mehrdimensionale_analysis',
-  'Multidimensional Calculus': 'mehrdimensionale_analysis',
-  Matrizen: 'matrizen',
-  Matrices: 'matrizen',
-  Vektorräume: 'vektorraeume',
-  'Vector Spaces': 'vektorraeume',
-  Determinanten: 'determinanten',
-  Determinants: 'determinanten',
-  'Lineare Abbildungen': 'lineare_abbildungen',
-  'Linear Mappings': 'lineare_abbildungen',
-  Eigenwerte: 'eigenwerte',
-  Eigenvalues: 'eigenwerte',
-  'Eigenwerte und Eigenvektoren': 'eigenwerte',
-  'Eigenvalues and Eigenvectors': 'eigenwerte',
-};
-
-/** ContentView.swift: InteractiveLearningView.loadExample – englische Titel */
-const EN_LESSON_STEMS: Record<string, string> = {
-  'Sets and Mappings': 'sets_and_mappings',
-  Logic: 'logic',
-  'Mathematical Induction': 'mathematical_induction',
-  'Binomial Formulas': 'binomial_formulas',
-  'Greatest Common Divisor': 'greatest_common_divisor',
-  Groups: 'groups',
-  Rings: 'rings',
-  Fields: 'fields',
-  'Complex Numbers': 'complex_numbers',
-  'Sequences and Series': 'sequences_and_series',
-  Limits: 'limits',
-  'Differential Calculus': 'differential_calculus',
-  'Integral Calculus': 'integral_calculus',
-  'Multidimensional Calculus': 'multidimensional_calculus',
-  Matrices: 'matrices',
-  'Vector Spaces': 'vector_spaces',
-  Determinants: 'determinants',
-  'Linear Mappings': 'linear_mappings',
-  'Eigenvalues and Eigenvectors': 'eigenvalues_and_eigenvectors',
-};
-
-function exerciseStem(title: string): string | undefined {
-  return EXERCISE_STEMS[title] ?? courseFileStem(title);
-}
-
-function lessonFileCandidates(title: string, lang: Lang): string[] {
-  const course = courseFileStem(title);
-  let stem: string;
-  if (course) stem = lang === 'en' ? course + '_en' : course;
-  else if (lang === 'en') stem = EN_LESSON_STEMS[title] ?? normalizedFileName(title);
-  else stem = title === 'Determinanten' ? 'determinanten' : normalizedFileName(title);
-  const name = stem + '_beispiel';
-  const candidates = [`beispiele/${lang}/${name}.json`];
-  if (lang === 'en') candidates.push(`beispiele/${lang}/${name}_fixed.json`);
-  return candidates;
-}
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -381,11 +339,13 @@ function firstExisting(candidates: string[]): string | undefined {
   return candidates.find((c) => existsSync(join(SRC, c)));
 }
 
+/** Ausgabedateien; geschrieben wird erst, wenn alle Prüfungen bestanden sind. */
+const outputs = new Map<string, string>();
+const registry = new Map<string, string>();
 function writeJson(relPath: string, data: unknown) {
-  const abs = join(OUT, relPath);
-  mkdirSync(dirname(abs), { recursive: true });
-  writeFileSync(abs, JSON.stringify(data) + '\n');
+  outputs.set(relPath, JSON.stringify(data) + '\n');
 }
+const register = (key: string, relPath: string) => registry.set(key, relPath);
 
 /** Gleiche Prüfungen wie UniMathe/tools/content_lib.py: check_tex */
 const texIssueCounts = new Map<string, number>();
@@ -417,17 +377,145 @@ function git(...gitArgs: string[]) {
 // ---------------------------------------------------------------------------
 // Import
 
+type Step = z.output<typeof LessonSchema>['steps'][number];
+
+/** Prüft alle Texte eines Schritts und liest die Aufgabe; unlesbare Aufgaben entfallen. */
+function cleanStep({ task: rawTask, ...step }: Step, where: string): Lesson['steps'][number] {
+  for (const key of ['text', 'formula', 'explanation', 'insight'] as const) {
+    const v = step[key];
+    if (v) checkTex(v, `${where} ${key}`);
+  }
+  if (step.formula?.includes('$')) issues.push(`$ in formula: ${where}`);
+  if (step.video?.summary) checkTex(step.video.summary, `${where} video.summary`);
+  if (step.check) {
+    if (step.check.question) checkTex(step.check.question, `${where} check.question`);
+    step.check.options.forEach((o, k) => {
+      checkTex(o.text, `${where} check.option ${k + 1}`);
+      if (o.feedback) checkTex(o.feedback, `${where} check.feedback ${k + 1}`);
+    });
+    if (!step.check.options.some((o) => o.correct)) errors.push(`Verständnisfrage ohne richtige Antwort: ${where}`);
+  }
+  if (rawTask === undefined) return step;
+
+  const parsed = LessonTaskSchema.safeParse(rawTask);
+  if (!parsed.success) {
+    issues.push(`Aufgabe nicht lesbar, entfällt wie in iOS: ${where} (${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message})`);
+    return step;
+  }
+  const task = parsed.data;
+  const texts = [
+    task.question, task.solution, task.hint, task.tip, task.advice, ...(task.tiles ?? []), ...(task.baskets ?? []),
+    ...(task.lineFeedback ?? []), ...(task.hints ?? []).map((h) => h.text), ...(task.parts ?? []).map((p) => p.text),
+    ...(task.lines ?? []).map((l) => l.replace(/\{\{\d+\}\}/g, '')),
+  ];
+  for (const text of texts) if (text) checkTex(text, `${where} task`);
+  const broken = (what: string) => issues.push(`Aufgabe unvollständig (${what}): ${where}`);
+  if (task.type === 'drag') {
+    const fields =
+      task.layout === 'baskets' ? (task.baskets?.length ?? 0)
+      : task.layout === 'lines' ? new Set((task.lines ?? []).join(' ').match(/\{\{\d+\}\}/g)).size
+      : (task.tiles?.length ?? 0);
+    if (!task.layout || !task.tiles?.length || task.targets?.length !== task.tiles.length) broken('layout/tiles/targets');
+    else if (task.targets.some((t) => t < -1 || t >= fields)) broken('targets außerhalb der Felder');
+  }
+  if (task.type === 'findError' && (task.errorLine === undefined || !task.lines?.[task.errorLine])) broken('errorLine');
+  if (task.type === 'exam' && !task.parts?.length) broken('parts');
+  return { ...step, task };
+}
+
+const lessons = new Map<string, Lesson>();
+function importLesson(lang: Lang, name: string): Lesson | undefined {
+  const key = `${lang}/lessons/${name}`;
+  const known = lessons.get(key);
+  if (known) return known;
+  const file = `beispiele/${lang}/${name}.json`;
+  if (!existsSync(join(SRC, file))) {
+    errors.push(`Lektion fehlt: ${file}`);
+    return undefined;
+  }
+  const raw = readJson(file, LessonSchema);
+  const lesson: Lesson = { ...raw, steps: raw.steps.map((s, i) => cleanStep(s, `${file} Schritt ${i + 1}`)) };
+  if (!lesson.steps.length) errors.push(`Lektion ohne freigegebene Schritte: ${file}`);
+  if (new Set(lesson.steps.map((s) => s.id)).size !== lesson.steps.length) errors.push(`Doppelte Schritt-IDs: ${file}`);
+  lessons.set(key, lesson);
+  writeJson(`${key}.json`, lesson);
+  register(key, `${key}.json`);
+  return lesson;
+}
+
+const exerciseFiles = new Map<string, ExerciseFile>();
+function importExercises(lang: Lang, name: string): ExerciseFile | undefined {
+  const key = `${lang}/exercises/${name}`;
+  const known = exerciseFiles.get(key);
+  if (known) return known;
+  const file = `aufgaben/${lang}/${name}.json`;
+  if (!existsSync(join(SRC, file))) {
+    errors.push(`Übungen fehlen: ${file}`);
+    return undefined;
+  }
+  const data = readJson(file, ExerciseFileSchema);
+  if (!data.exercises.length) errors.push(`Datei ohne freigegebene Übungen: ${file}`);
+  if (new Set(data.exercises.map((e) => e.id)).size !== data.exercises.length) errors.push(`Doppelte Aufgaben-IDs in ${file}`);
+  for (const e of data.exercises) {
+    checkTex(e.title, `${file} #${e.id} title`);
+    checkTex(e.description, `${file} #${e.id} description`);
+    e.solutionSteps.forEach((st, n) => checkTex(st, `${file} #${e.id} Schritt ${n + 1}`));
+  }
+  exerciseFiles.set(key, data);
+  writeJson(`${key}.json`, data);
+  register(key, `${key}.json`);
+  return data;
+}
+
+/**
+ * SVG aus tools/formeln_erzeugen.js für react-native-svg: Farbe `currentColor`, keine verschachtelten <svg>
+ * (dort gingen Versatz und Beschnitt verloren). MathJax setzt sie nur für den gestreckten Strich „∣“.
+ */
+function formulaGraphic(tileId: string): FormulaGraphic | undefined {
+  const file = `Assets.xcassets/Formeln/formel-${tileId}.imageset/formel-${tileId}.svg`;
+  if (!existsSync(join(SRC, file))) {
+    errors.push(`Formelgrafik fehlt: ${file}`);
+    return undefined;
+  }
+  sourceFiles.add(file);
+  const source = readFileSync(join(SRC, file), 'utf8').trim();
+  const size = source.match(/^<svg [^>]*width="([\d.]+)" height="([\d.]+)"/);
+  const svg = source
+    .replaceAll('#000000', 'currentColor')
+    .replace(/ class="[^"]*"/g, '')
+    .replace(/<svg width="[\d.]+" height="[\d.]+" y="([-\d.]+)" x="([-\d.]+)" viewBox="0 ([-\d.]+) [\d.]+ ([\d.]+)"><path d="M139 -249H137Q125 [^"]*"[^>]*><\/path><\/svg>/g,
+      (_, y, x, top, height) => `<rect x="${Number(x) + 119}" y="${Number(y)}" width="40" height="${height}"></rect>`);
+  if (!size || svg.lastIndexOf('<svg') > 0) {
+    errors.push(`Formelgrafik nicht umwandelbar: ${file}`);
+    return undefined;
+  }
+  return { width: Number(size[1]), height: Number(size[2]), svg };
+}
+
 function main() {
   if (!existsSync(SRC)) throw new Error(`Swift-Projekt nicht gefunden: ${SRC}`);
 
   const commit = git('rev-parse', 'HEAD');
-  const dirtyFiles = git('status', '--porcelain', '--', ...CONTENT_DIRS.map((d) => join(CONFIG.appDir, d)))
+  const dirtyFiles = git('status', '--porcelain', '--', ...CONTENT_PATHS.map((d) => join(CONFIG.appDir, d)))
     .split('\n')
     .filter(Boolean);
 
-  rmSync(OUT, { recursive: true, force: true });
-  const registry: string[] = [];
-  const register = (key: string, rel: string) => registry.push(`  '${key}': () => require('../../../assets/content/${rel}'),`);
+  // --- Katalog --------------------------------------------------------------
+  const source = readJson('katalog.json', CatalogSchema);
+  const draftIds = new Set(source.tiles.filter((t) => t.draft).map((t) => t.id));
+  const notDraft = (ids: string[]) => ids.filter((id) => !draftIds.has(id));
+  const tiles: CatalogTile[] = source.tiles
+    .filter((t) => !t.draft)
+    .map(({ draft: _, ...t }) => ({ ...t, requires: notDraft(t.requires) }));
+  const tileById = new Map(tiles.map((t) => [t.id, t]));
+  if (tileById.size !== tiles.length) errors.push('Doppelte Kachel-IDs in katalog.json');
+  const visible = tiles.filter((t) => !t.retired);
+  const catalog: Catalog = { courses: source.courses, tiles };
+  for (const t of visible) {
+    if (!source.courses.find((c) => c.id === t.course)?.groups.some((g) => g.id === t.group)) {
+      errors.push(`Kachel ${t.id}: Abschnitt ${t.course}/${t.group} fehlt im Katalog`);
+    }
+  }
 
   // --- Kurse und Themen -----------------------------------------------------
   const indexes = {
@@ -436,168 +524,204 @@ function main() {
   };
   const idsOf = (l: Lang) => JSON.stringify(indexes[l].topics.map((t) => [t.id, (t.subTopics ?? []).map((s) => s.id)]));
   if (idsOf('de') !== idsOf('en')) errors.push('Themen-IDs in index.json (DE) und index_en.json (EN) unterscheiden sich.');
+  const indexed = indexes.de.topics.flatMap((c) => (c.subTopics ?? []).map((s) => s.id)).filter((id) => !draftIds.has(id));
+  const differing = [...indexed.filter((id) => !visible.some((t) => t.id === id)), ...visible.map((t) => t.id).filter((id) => !indexed.includes(id))];
+  if (differing.length) errors.push(`index.json und katalog.json nennen verschiedene Themen: ${differing.join(', ')}`);
 
-  /** ContentView.swift / SubTopicsView.swift: Datei mit Sprachsuffix, sonst ohne. */
-  const summaryFile = (lang: Lang, filename: string) => {
-    const base = filename.replace(/\.json$/, '');
-    const suffix = lang === 'en' ? '_en' : '';
-    return firstExisting([`lerninhalt/${lang}/${base}${suffix}.json`, `lerninhalt/${lang}/${base}.json`]);
+  /** TopicLibrary.swift: Datei mit Sprachsuffix, sonst ohne. Mehrere Themen können dieselbe Datei nennen. */
+  const importSummary = (lang: Lang, id: string, filename: string | undefined) => {
+    const base = (filename ?? '').replace(/\.json$/, '');
+    const file = firstExisting(lang === 'en' ? [`lerninhalt/en/${base}_en.json`, `lerninhalt/en/${base}.json`] : [`lerninhalt/de/${base}.json`]);
+    if (!base || !file) {
+      errors.push(`Zusammenfassung fehlt: ${lang} ${id} (${filename ?? 'ohne Datei'})`);
+      return undefined;
+    }
+    const topic = readJson(file, MathTopicSchema);
+    const html = topic.markdownContent ?? null;
+    const out = `${lang}/summaries/${base}.json`;
+    if (!outputs.has(out)) {
+      if (html) checkTex(html, file);
+      else issues.push(`Keine Zusammenfassung: ${lang} ${id}`);
+      writeJson(out, { title: topic.title, description: topic.description, html });
+    }
+    register(`${lang}/${id}/summary`, out);
+    return topic;
   };
 
   const idLock: Record<string, string> = {};
-  const courses: CourseEntry[] = [];
   const parityRows: string[] = [];
-  const visualsUsed = new Map<string, number>();
-  const totals = { topics: 0, lessons: 0, exercises: { de: 0, en: 0 }, steps: { de: 0, en: 0 }, videos: { de: 0, en: 0 } };
+  const visualTiles = new Map<string, Set<string>>();
+  const archiveVisuals = new Set<string>();
+  const stepIds: Localized<Record<string, string[]>> = { de: {}, en: {} };
+  const totals = {
+    steps: { de: 0, en: 0 }, exercises: { de: 0, en: 0 }, videos: { de: 0, en: 0 },
+    tasks: { de: 0, en: 0 }, checks: { de: 0, en: 0 }, excerpts: 0,
+  };
+  const visualsOf = (lesson: Lesson) => lesson.steps.flatMap((s) => [s.visual, s.task?.sketch]).filter((v): v is string => !!v);
 
-  for (const [ci, courseIdx] of indexes.de.topics.entries()) {
-    const courseLoc = { de: courseIdx, en: indexes.en.topics[ci] };
-    const courseJson = {} as Localized<MathTopicJson>;
-    for (const lang of LANGS) {
-      const file = summaryFile(lang, courseLoc[lang].filename);
-      if (!file) throw new Error(`Kursdatei fehlt: ${lang} ${courseLoc[lang].filename}`);
-      courseJson[lang] = readJson(file, MathTopicSchema);
-      const html = courseJson[lang].markdownContent ?? null;
-      if (html) checkTex(html, `${file}`);
-      writeJson(`${lang}/${courseIdx.id}/summary.json`, {
-        title: courseJson[lang].title,
-        description: courseJson[lang].description,
-        html,
-      });
-      register(`${lang}/${courseIdx.id}/summary`, `${lang}/${courseIdx.id}/summary.json`);
+  /** Lektion, wie die App sie zeigt (Catalog.lessonFile und excerptSteps). */
+  const sourceOf = (tile: CatalogTile) => (tile.steps && tile.replaces ? tileById.get(tile.replaces) : undefined);
+  const shownLesson = (tile: CatalogTile, lang: Lang) => {
+    const name = (tile.lesson ?? sourceOf(tile)?.lesson)?.[lang];
+    const lesson = name ? importLesson(lang, name) : undefined;
+    const ranges = name && name === sourceOf(tile)?.lesson?.[lang] ? tile.steps : undefined;
+    if (!lesson || !ranges) return { lesson, isExcerpt: false };
+    for (const id of ranges.flat()) {
+      if (!lesson.steps.some((s) => s.id === id)) errors.push(`Ausschnitt von ${tile.id} (${lang}): Schritt ${id} fehlt in ${name}`);
     }
+    return { lesson: cutLesson(lesson, ranges, tile.chapters, lang), isExcerpt: true };
+  };
 
+  const topicEntry = (tile: CatalogTile, position: number, description: Localized, icon: string): TopicEntry => {
+    const count = (): Record<Difficulty, number> => ({ easy: 0, medium: 0, hard: 0 });
+    const stats: TopicEntry['stats'] = {
+      lessonSteps: { de: 0, en: 0 },
+      lessonChapters: { de: tile.chapters.length, en: tile.chapters.length },
+      lessonVisuals: { de: 0, en: 0 },
+      exercises: { de: count(), en: count() },
+    };
+    for (const lang of LANGS) {
+      const { lesson, isExcerpt } = shownLesson(tile, lang);
+      if (lesson) {
+        if (!lesson.steps.length) errors.push(`Leere Lektion: ${lang} ${tile.id}`);
+        stats.lessonSteps[lang] = lesson.steps.length;
+        stats.lessonVisuals[lang] = lesson.steps.filter((s) => s.visual).length;
+        if (tile.retired) visualsOf(lesson).forEach((v) => archiveVisuals.add(v));
+        else {
+          stepIds[lang][tile.id] = lesson.steps.map((s) => s.id);
+          for (const v of visualsOf(lesson)) visualTiles.set(v, (visualTiles.get(v) ?? new Set()).add(tile.id));
+          totals.steps[lang] += lesson.steps.length;
+          totals.videos[lang] += lesson.steps.filter((s) => s.video).length;
+          totals.tasks[lang] += lesson.steps.filter((s) => s.task).length;
+          totals.checks[lang] += lesson.steps.filter((s) => s.check).length;
+          if (isExcerpt) totals.excerpts++;
+        }
+        if (lang === 'de' && !isExcerpt) {
+          for (const c of tile.chapters) {
+            if (!lesson.steps.some((s) => s.id === c.firstStep)) issues.push(`Kapitel ${c.id} beginnt mit unbekanntem Schritt ${c.firstStep}`);
+          }
+        }
+      } else if (!tile.retired) issues.push(`Vorbereitete Kachel ohne Lektion: ${lang} ${tile.id}`);
+
+      const name = (tile.exercises ?? sourceOf(tile)?.exercises)?.[lang];
+      const data = name ? importExercises(lang, name) : undefined;
+      for (const e of data?.exercises ?? []) {
+        stats.exercises[lang][e.difficulty]++;
+        if (lang === 'de') idLock[`ex:${tile.id}:${e.id}`] = e.title;
+      }
+      if (!tile.retired) totals.exercises[lang] += data?.exercises.length ?? 0;
+
+      // Archiv: Dateien vor UniMathe 2.0
+      if (tile.archiveLesson) {
+        const old = importLesson(lang, tile.archiveLesson[lang]);
+        if (old) visualsOf(old).forEach((v) => archiveVisuals.add(v));
+      }
+      if (tile.archive) {
+        const old = importExercises(lang, tile.archive[lang]);
+        if (lang === 'de') for (const e of old?.exercises ?? []) idLock[`archive:${tile.id}:${e.id}`] = e.title;
+      }
+    }
+    return { id: tile.id, courseId: tile.course, position, title: tile.title, description, icon, stats };
+  };
+
+  const courses: ContentManifest['courses'] = [];
+  for (const [ci, courseIdx] of indexes.de.topics.entries()) {
+    const enIdx = indexes.en.topics[ci];
+    const de = importSummary('de', courseIdx.id, courseIdx.filename);
+    const en = importSummary('en', courseIdx.id, enIdx?.filename);
+    if (!de || !en) continue;
     const topics: TopicEntry[] = [];
     for (const [ti, subIdx] of (courseIdx.subTopics ?? []).entries()) {
-      const id = subIdx.id;
-      const enSubIdx = courseLoc.en.subTopics?.[ti];
-      if (!enSubIdx) throw new Error(`EN-Index fehlt Thema ${id}`);
-      const subLoc = { de: subIdx, en: enSubIdx };
-      const topicJson = {} as Localized<MathTopicJson>;
-      const stats: TopicEntry['stats'] = {
-        lessonSteps: { de: 0, en: 0 },
-        lessonChapters: { de: 0, en: 0 },
-        lessonVisuals: { de: 0, en: 0 },
-        exercises: { easy: 0, medium: 0, hard: 0 },
-      };
-      const exerciseIds = {} as Localized<number[]>;
-
-      for (const lang of LANGS) {
-        // Zusammenfassung (ContentSelectionView.loadTopicContent)
-        const file = summaryFile(lang, subLoc[lang].filename);
-        if (!file) throw new Error(`Themendatei fehlt: ${lang} ${subLoc[lang].filename}`);
-        const topic = readJson(file, MathTopicSchema);
-        topicJson[lang] = topic;
-        const html = topic.markdownContent ?? null;
-        if (html) checkTex(html, file);
-        if (!html) issues.push(`Keine Zusammenfassung: ${lang} ${id}`);
-        writeJson(`${lang}/${id}/summary.json`, { title: topic.title, description: topic.description, html });
-        register(`${lang}/${id}/summary`, `${lang}/${id}/summary.json`);
-
-        // Die iOS-App ordnet Lektion und Übungen über den Titel der Themendatei zu.
-        const title = topic.title;
-
-        // Schritt-für-Schritt-Erklärung
-        const lessonFile = firstExisting(lessonFileCandidates(title, lang));
-        if (!lessonFile) {
-          errors.push(`Lektion fehlt: ${lang} ${id} „${title}“ (gesucht: ${lessonFileCandidates(title, lang).join(', ')})`);
-        } else {
-          const lesson = readJson(lessonFile, LessonSchema);
-          lesson.steps.forEach((s, i) => {
-            for (const key of ['text', 'formula', 'explanation', 'insight'] as const) {
-              const v = s[key];
-              if (v) checkTex(v, `${lessonFile} Schritt ${i + 1} ${key}`);
-            }
-            if (s.formula?.includes('$')) issues.push(`$ in formula: ${lessonFile} Schritt ${i + 1}`);
-            if (s.video?.summary) checkTex(s.video.summary, `${lessonFile} Schritt ${i + 1} video.summary`);
-            if (s.check) {
-              if (s.check.question) checkTex(s.check.question, `${lessonFile} Schritt ${i + 1} check.question`);
-              s.check.options.forEach((o, k) => {
-                checkTex(o.text, `${lessonFile} Schritt ${i + 1} check.option ${k + 1}`);
-                if (o.feedback) checkTex(o.feedback, `${lessonFile} Schritt ${i + 1} check.feedback ${k + 1}`);
-              });
-              if (!s.check.options.some((o) => o.correct)) errors.push(`Verständnisfrage ohne richtige Antwort: ${lessonFile} Schritt ${i + 1}`);
-            }
-            if (s.video) totals.videos[lang]++;
-            if (s.visual) visualsUsed.set(s.visual, (visualsUsed.get(s.visual) ?? 0) + 1);
-          });
-          stats.lessonSteps[lang] = lesson.steps.length;
-          stats.lessonChapters[lang] = lessonChapters(lesson.steps).length;
-          stats.lessonVisuals[lang] = lesson.steps.filter((s) => s.visual).length;
-          totals.steps[lang] += lesson.steps.length;
-          totals.lessons++;
-          writeJson(`${lang}/${id}/lesson.json`, lesson);
-          register(`${lang}/${id}/lesson`, `${lang}/${id}/lesson.json`);
-        }
-
-        // Übungen: Der Dateistamm wird für beide Sprachen aus dem deutschen Titel bestimmt.
-        // (iOS bestimmt ihn je Sprache aus dem Titel; bei abweichenden EN-Titeln findet iOS keine Datei.)
-        const stem = exerciseStem(topicJson.de.title);
-        if (lang === 'en' && exerciseStem(title) !== stem) {
-          issues.push(
-            `iOS-Abweichung: Für ${id} „${title}“ (EN) findet iOS keine Übungsdatei; Android nutzt den deutschen Dateistamm „${stem}“.`,
-          );
-        }
-        const exFile = stem
-          ? firstExisting([
-              `aufgaben/${lang}/${lang === 'en' ? stem + '_en' : stem}.json`,
-              `aufgaben/${lang}/${stem}.json`,
-            ])
-          : undefined;
-        if (!exFile) {
-          errors.push(`Übungen fehlen: ${lang} ${id} „${title}“ (Stamm: ${stem ?? '—'})`);
-          exerciseIds[lang] = [];
-        } else {
-          const data = readJson(exFile, ExerciseFileSchema);
-          const ids = data.exercises.map((e) => e.id);
-          if (new Set(ids).size !== ids.length) errors.push(`Doppelte Aufgaben-IDs in ${exFile}`);
-          exerciseIds[lang] = ids;
-          data.exercises.forEach((e) => {
-            checkTex(e.title, `${exFile} #${e.id} title`);
-            checkTex(e.description, `${exFile} #${e.id} description`);
-            e.solutionSteps.forEach((st, n) => checkTex(st, `${exFile} #${e.id} Schritt ${n + 1}`));
-            if (lang === 'de') {
-              stats.exercises[e.difficulty as Difficulty]++;
-              idLock[`ex:${id}:${e.id}`] = e.title;
-            }
-          });
-          totals.exercises[lang] += data.exercises.length;
-          writeJson(`${lang}/${id}/exercises.json`, data);
-          register(`${lang}/${id}/exercises`, `${lang}/${id}/exercises.json`);
-        }
+      const tile = tileById.get(subIdx.id);
+      if (!tile || tile.retired) continue;
+      const topicDe = importSummary('de', tile.id, subIdx.filename);
+      const enSub = enIdx.subTopics?.[ti];
+      const topicEn = importSummary('en', tile.id, enSub?.filename);
+      if (!topicDe || !topicEn) continue;
+      if (tile.title.de !== subIdx.title || tile.title.en !== enSub?.title) {
+        issues.push(`Titel in index.json ≠ Katalog für ${tile.id}; Android zeigt den Katalogtitel „${tile.title.de}“ / „${tile.title.en}“`);
       }
-
-      if (JSON.stringify(exerciseIds.de) !== JSON.stringify(exerciseIds.en)) {
-        errors.push(`Aufgaben-IDs DE/EN verschieden in Thema ${id}`);
-      }
-      const lessonParity =
-        stats.lessonSteps.de === stats.lessonSteps.en && stats.lessonVisuals.de === stats.lessonVisuals.en;
+      const entry = topicEntry(tile, topics.length + 1, { de: topicDe.description, en: topicEn.description }, topicDe.icon);
+      topics.push(entry);
+      const s = entry.stats;
+      const sum = (l: Lang) => s.exercises[l].easy + s.exercises[l].medium + s.exercises[l].hard;
+      const old = tile.englishOutdated || sourceOf(tile)?.lesson?.en === tile.lesson?.en;
       parityRows.push(
-        `| ${id} | ${topicJson.de.title} | ${stats.lessonSteps.de} (${stats.lessonVisuals.de}) | ${stats.lessonSteps.en} (${stats.lessonVisuals.en}) | ${exerciseIds.de.length} / ${exerciseIds.en.length} | ${lessonParity ? '✓' : '⚠︎'} |`,
+        `| ${tile.id} | ${tile.title.de} | ${s.lessonSteps.de} (${s.lessonVisuals.de}) | ${s.lessonSteps.en} (${s.lessonVisuals.en}) | ${sum('de')} / ${sum('en')} | ${sourceOf(tile)?.lesson?.en === tile.lesson?.en ? 'Ausschnitt' : old ? 'alte Fassung' : ''} |`,
       );
-      if (topicJson.de.title !== subIdx.title) {
-        issues.push(`Titel in index.json („${subIdx.title}“) ≠ Themendatei („${topicJson.de.title}“) für ${id}`);
-      }
-
-      topics.push({
-        id,
-        courseId: courseIdx.id,
-        position: ti + 1,
-        title: { de: topicJson.de.title, en: topicJson.en.title },
-        description: { de: topicJson.de.description, en: topicJson.en.description },
-        icon: topicJson.de.icon,
-        stats,
-      });
-      totals.topics++;
     }
-
+    // IndexResponse.swift: Kurse ohne sichtbare Themen erscheinen nicht.
+    if (!topics.length) continue;
     courses.push({
       id: courseIdx.id,
-      title: { de: courseJson.de.title, en: courseJson.en.title },
-      description: { de: courseJson.de.description, en: courseJson.en.description },
-      icon: courseJson.de.icon,
+      title: { de: de.title, en: en.title },
+      description: { de: de.description, en: en.description },
+      icon: de.icon,
       topics,
     });
+  }
+
+  const retiredTopics = tiles
+    .filter((t) => t.retired)
+    .map((t, i) => topicEntry(t, i + 1, { de: '', en: '' }, 'function'));
+
+  // Archivierte Übungen haben in beiden Sprachen dieselben IDs.
+  for (const tile of tiles) {
+    if (!tile.archive) continue;
+    const ids = LANGS.map((l) => exerciseFiles.get(`${l}/exercises/${tile.archive![l]}`)?.exercises.map((e) => e.id).join());
+    if (ids[0] !== ids[1]) issues.push(`Archiv: Aufgaben-IDs DE/EN verschieden in ${tile.id}`);
+  }
+
+  // --- Formelgrafiken, Modulthemen, Suche, Migration -------------------------
+  let formulas = 0;
+  for (const tile of tiles) {
+    if (!tile.formula) continue;
+    const graphic = formulaGraphic(tile.id);
+    if (!graphic) continue;
+    writeJson(`formulas/${tile.id}.json`, graphic);
+    register(`formulas/${tile.id}`, `formulas/${tile.id}.json`);
+    formulas++;
+  }
+
+  const curriculum: CurriculumTopic[] = readJson('themen.json', CurriculumSchema).topics.map((t) => ({
+    ...t,
+    tiles: t.tiles && notDraft(t.tiles),
+    mentionedIn: t.mentionedIn && notDraft(t.mentionedIn),
+  }));
+  const curriculumIds = new Set(curriculum.map((t) => t.id));
+  for (const t of curriculum) {
+    for (const id of t.tiles ?? []) if (!tileById.has(id)) errors.push(`themen.json: ${t.id} nennt unbekannte Kachel ${id}`);
+    for (const id of t.requires ?? []) if (!curriculumIds.has(id)) issues.push(`themen.json: ${t.id} braucht unbekanntes Thema ${id}`);
+  }
+  for (const t of tiles) {
+    for (const id of new Set([...t.topicIds, ...t.chapters.flatMap((c) => c.topicIds)])) {
+      if (!curriculumIds.has(id)) issues.push(`Kachel ${t.id} nennt unbekanntes Modulthema ${id}`);
+    }
+  }
+
+  const terms = readJson('suche.json', SearchTermsSchema);
+  const legacySteps = readJson('fortschritt_v1.json', LegacyStepsSchema);
+  const migration: ProgressMigrationMap = readJson('migration_1_to_2.json', MigrationSchema);
+  for (const lang of LANGS) {
+    writeJson(`${lang}/searchTerms.json`, Object.fromEntries(visible.map((t) => [t.id, terms[t.id]?.[lang] ?? []])));
+    register(`${lang}/searchTerms`, `${lang}/searchTerms.json`);
+    writeJson(`${lang}/stepIds.json`, stepIds[lang]);
+    register(`${lang}/stepIds`, `${lang}/stepIds.json`);
+    for (const tile of tiles) {
+      if (!tile.archiveLesson) continue;
+      const ids = lessons.get(`${lang}/lessons/${tile.archiveLesson[lang]}`)?.steps.map((s) => s.id);
+      if (ids?.join() !== legacySteps[tile.id]?.join()) issues.push(`Archivlektion ${tile.id} (${lang}) weicht von fortschritt_v1.json ab`);
+    }
+  }
+  for (const s of migration.steps) {
+    if (!stepIds.de[s.to]?.includes(s.newStep)) errors.push(`migration_1_to_2.json: Schritt ${s.newStep} fehlt in ${s.to}`);
+    if (!legacySteps[s.from]?.includes(s.step)) errors.push(`migration_1_to_2.json: alter Schritt ${s.step} fehlt in ${s.from}`);
+  }
+  const chapterIds = new Set(visible.flatMap((t) => t.chapters.map((c) => c.id)));
+  for (const id of Object.keys(migration.chapters)) if (!chapterIds.has(id)) errors.push(`migration_1_to_2.json: Kapitel ${id} fehlt im Katalog`);
+  for (const [name, data] of Object.entries({ catalog, curriculum, legacySteps, progressMigration: migration })) {
+    writeJson(`${name}.json`, data);
+    register(name, `${name}.json`);
   }
 
   // --- Klausuren ------------------------------------------------------------
@@ -647,11 +771,10 @@ function main() {
 
   // --- Karteikarten (Models/Flashcards.swift) ------------------------------
   const flashcardFile = readJson('karteikarten/karteikarten.json', FlashcardFileSchema);
-  const topicIds = new Set(courses.flatMap((c) => c.topics.map((t) => t.id)));
   const cardIds = new Set<string>();
   let flashcardCount = 0;
   for (const deck of flashcardFile.decks) {
-    if (!topicIds.has(deck.topicID)) errors.push(`Karteikarten für unbekanntes Thema ${deck.topicID}`);
+    if (!tileById.has(deck.topicID)) errors.push(`Karteikarten für unbekanntes Thema ${deck.topicID}`);
     for (const card of deck.cards) {
       if (cardIds.has(card.id)) errors.push(`Karteikarte doppelt: ${card.id}`);
       cardIds.add(card.id);
@@ -685,7 +808,8 @@ function main() {
   // --- Grafiken: verwendete Namen gegen iOS-Implementierung -------------------
   const visualSwift = readFileSync(join(SRC, 'Views/LessonVectorVisuals.swift'), 'utf8');
   const implemented = new Set([...visualSwift.matchAll(/case "([A-Za-z0-9]+)":/g)].map((m) => m[1]));
-  const missingInIos = [...visualsUsed.keys()].filter((v) => !implemented.has(v));
+  const visualsUsed = new Set([...visualTiles.keys(), ...archiveVisuals]);
+  const missingInIos = [...visualsUsed].filter((v) => !implemented.has(v));
   if (missingInIos.length) errors.push(`Grafiken ohne iOS-Implementierung: ${missingInIos.join(', ')}`);
 
   // --- ID-Stabilität --------------------------------------------------------
@@ -716,9 +840,17 @@ function main() {
     schemaVersion: 1,
     source: { commit, dirty: dirtyFiles.length > 0, contentHash: hash.digest('hex').slice(0, 16) },
     courses,
+    retiredTopics,
     exams,
   };
   writeJson('manifest.json', manifest);
+
+  rmSync(OUT, { recursive: true, force: true });
+  for (const [rel, text] of outputs) {
+    const abs = join(OUT, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, text);
+  }
 
   writeFileSync(
     ID_LOCK,
@@ -736,13 +868,17 @@ function main() {
       '',
       '/** Lädt eine Inhaltsdatei erst beim ersten Zugriff. */',
       'export const contentFiles: Record<string, () => unknown> = {',
-      ...registry.sort(),
+      ...[...registry]
+        .map(([key, rel]) => `  '${key}': () => require('../../../assets/content/${rel}'),`)
+        .sort(),
       '};',
       '',
     ].join('\n'),
   );
 
-  const visualRows = [...visualsUsed.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  const byName = (a: string, b: string) => a.localeCompare(b, 'en');
+  const onlyArchive = [...archiveVisuals].filter((v) => !visualTiles.has(v)).sort(byName);
+  const bytes = [...outputs.values()].reduce((n, t) => n + Buffer.byteLength(t), 0);
   const report = [
     '# Bericht: Inhaltsimport aus dem SwiftUI-Projekt',
     '',
@@ -750,20 +886,24 @@ function main() {
     '',
     '## Umfang',
     '',
-    `- Kurse: ${courses.length}, Themen: ${totals.topics}, Lektionen: ${totals.lessons} (DE+EN)`,
-    `- Lektionsschritte: DE ${totals.steps.de}, EN ${totals.steps.en}`,
+    `- Kurse: ${courses.length}, sichtbare Themen: ${visible.length}, abgelöste Kacheln: ${retiredTopics.length}, Kapitel: ${visible.reduce((n, t) => n + t.chapters.length, 0)}`,
+    `- Als Entwurf weggelassene Kacheln (${draftIds.size}): ${[...draftIds].join(', ') || 'keine'}`,
+    `- Dateien: ${lessons.size} Lektionen, ${exerciseFiles.size} Übungsdateien (DE+EN, mit Archiv), ${formulas} Formelgrafiken; insgesamt ${(bytes / 1e6).toFixed(1)} MB`,
+    `- Lektionsschritte der sichtbaren Themen: DE ${totals.steps.de}, EN ${totals.steps.en} (${totals.excerpts} Themen zeigen im Englischen einen Ausschnitt der alten Lektion)`,
+    `- Verständnisfragen: DE ${totals.checks.de}, EN ${totals.checks.en}; Aufgaben im Schritt: DE ${totals.tasks.de}, EN ${totals.tasks.en}`,
     `- Lernvideos: DE ${totals.videos.de}, EN ${totals.videos.en}`,
-    `- Übungen: DE ${totals.exercises.de}, EN ${totals.exercises.en}`,
+    `- Übungen der sichtbaren Themen: DE ${totals.exercises.de}, EN ${totals.exercises.en} (geteilte alte Dateien je Thema gezählt)`,
+    `- Modulthemen: ${curriculum.length}; Migration 1 → 2: ${migration.steps.length} Schritte, ${Object.keys(migration.chapters).length} Kapitel`,
     `- Klausuren: ${exams.length} mit ${examExercises} Aufgaben (je Sprache)`,
     `- Karteikarten: ${flashcardCount} in ${flashcardFile.decks.length} Stapeln (je Sprache)`,
-    `- Verwendete Grafiken: ${visualsUsed.size} verschiedene, ${[...visualsUsed.values()].reduce((a, b) => a + b, 0)} Verwendungen`,
+    `- Verwendete Grafiken: ${visualTiles.size} in sichtbaren Lektionen, dazu ${onlyArchive.length} nur im Archiv`,
     `- Stabile IDs in \`tools/content-ids.lock.json\`: ${Object.keys(idLock).length}${idChanges.length ? ` (${idChanges.length} Änderungen übernommen)` : ''}`,
     '',
-    '## DE/EN-Parität pro Thema',
+    '## Themen',
     '',
-    'Lektion: Schritte (davon mit Grafik). ⚠︎ = Lektionen unterscheiden sich.',
+    'Lektion: Schritte (davon mit Grafik), so wie die App sie zeigt. Letzte Spalte: Stand des Englischen.',
     '',
-    '| ID | Thema | Lektion DE | Lektion EN | Übungen DE / EN | |',
+    '| ID | Thema | Lektion DE | Lektion EN | Übungen DE / EN | Englisch |',
     '|---|---|---|---|---|---|',
     ...parityRows,
     '',
@@ -777,19 +917,22 @@ function main() {
     '',
     ...(issues.length ? issues.map((i) => `- ${i}`) : ['Keine.']),
     '',
-    '## Grafiken (Name: Verwendungen)',
+    '## Grafiken sichtbarer Lektionen (Name: Themen)',
     '',
-    visualRows.map(([k, v]) => `\`${k}\`: ${v}`).join(' · '),
+    ...[...visualTiles].sort((a, b) => byName(a[0], b[0])).map(([v, ids]) => `- \`${v}\`: ${[...ids].join(', ')}`),
+    '',
+    '## Grafiken nur im Archiv',
+    '',
+    onlyArchive.map((v) => `\`${v}\``).join(' · ') || 'Keine.',
     '',
   ].join('\n');
   mkdirSync(dirname(REPORT), { recursive: true });
   writeFileSync(REPORT, report);
 
   console.log(
-    `Import ok: ${totals.topics} Themen, ${totals.exercises.de} Übungen/Sprache, ${exams.length} Klausuren, ` +
-      `${flashcardCount} Karteikarten, ` +
-      `${visualsUsed.size} Grafiken, Commit ${commit.slice(0, 10)}${dirtyFiles.length ? ' (dirty)' : ''}. ` +
-      `Bericht: ${relative(ROOT, REPORT)}`,
+    `Import ok: ${visible.length} Themen, ${retiredTopics.length} abgelöste, ${draftIds.size} Entwürfe weggelassen, ${exams.length} Klausuren, ` +
+      `${flashcardCount} Karteikarten, ${visualTiles.size} Grafiken, ${idChanges.length} ID-Änderungen, ` +
+      `Commit ${commit.slice(0, 10)}${dirtyFiles.length ? ' (dirty)' : ''}. Bericht: ${relative(ROOT, REPORT)}`,
   );
 }
 

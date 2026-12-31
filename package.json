@@ -63,6 +63,10 @@
     "build-icons": "tsx tools/build-icons.ts",
     "preview-math": "tsx tools/preview-math.ts",
     "preview-visuals": "tsx tools/preview-visuals.ts",
+    "dump-swift-visuals": "tsx tools/swift-visuals/dump-ast.ts",
+    "port-visuals": "tsx tools/swift-visuals/port.ts",
+    "build-font-metrics": "tsx tools/build-font-metrics.ts",
+    "preview-lesson-visuals": "tsx tools/preview-lesson-visuals.ts",
     "test": "tsx --test tests/*.test.ts"
   },
   "private": true

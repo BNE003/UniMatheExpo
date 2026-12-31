@@ -5,6 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    // src/visuals/lessons ist aus Swift übersetzt (npm run port-visuals)
+    ignores: ['dist/*', 'src/visuals/lessons/*'],
   },
 ]);

@@ -1,70 +1,164 @@
 /**
- * Einzelne Übung (Views/ExerciseDetailView.swift): Aufgabe, „Lösung anzeigen“, dann Schritt für Schritt.
- * Alle Lösungsschritte sind frei (iOS: Paywall ab Schritt 9).
+ * Eine Aufgabe mit Lösung, die Schritt für Schritt aufgedeckt wird (Views/ExerciseDetailView.swift).
+ * Alle Schritte sind frei. Mit `archive=1` aus den Übungen vor UniMathe 2.0.
  */
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PressableScale } from '@/components/ui';
-import { loadExercises } from '@/content/load';
+import {
+  HomeActionButton,
+  HomeCard,
+  HomeColumn,
+  HomeHeader,
+  HomePageBackground,
+  HomePill,
+  SegmentedProgressBar,
+  StatusBarFade,
+} from '@/components/home';
+import { loadArchiveExercises, loadExercises } from '@/content/load';
+import { DifficultyBadge, ExamTypicalBadge, SolutionVideoBadge } from '@/features/exercises/Badges';
+import { ExerciseText } from '@/features/exercises/ExerciseText';
+import { exerciseStepsHtml } from '@/features/exercises/html';
+import { useExerciseHtmlColors } from '@/features/exercises/useExerciseHtmlColors';
+import { LessonVideoCard } from '@/features/lesson/LessonVideoCard';
 import { recordLearningActivity } from '@/features/memeReview';
 import { useLang, useT } from '@/i18n';
 import { MathView } from '@/math/MathView';
-import { exerciseDetailHtml, exerciseStepsHtml } from '@/math/templates';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useHomeColors } from '@/theme/homeStyle';
 import { appFont } from '@/theme/tokens';
 
 export default function ExerciseScreen() {
-  const { topicId, exerciseId } = useLocalSearchParams<{ topicId: string; exerciseId: string }>();
-  const { colors } = useTheme();
+  const { topicId, exerciseId, archive } = useLocalSearchParams<{ topicId: string; exerciseId: string; archive?: string }>();
+  const c = useHomeColors();
+  const htmlColors = useExerciseHtmlColors();
   const lang = useLang();
   const t = useT();
+  const insets = useSafeAreaInsets();
   const exercise = useMemo(
-    () => loadExercises(lang, topicId)?.exercises.find((e) => String(e.id) === exerciseId),
-    [lang, topicId, exerciseId],
+    () =>
+      (archive === '1' ? loadArchiveExercises : loadExercises)(lang, topicId)?.exercises.find((e) => String(e.id) === exerciseId),
+    [archive, lang, topicId, exerciseId],
   );
-  const [visibleSteps, setVisibleSteps] = useState(0);
+  /** Anzahl der aufgedeckten Lösungsschritte. */
+  const [shown, setShown] = useState(0);
+  // Die zweite WebView lädt erst nach der Aufgabe, aber schon vor dem ersten Schritt: Der erscheint dann sofort.
+  const [taskReady, setTaskReady] = useState(false);
+  const stepsHtml = useMemo(
+    () => (exercise ? exerciseStepsHtml(exercise.solutionSteps, lang, shown, htmlColors) : ''),
+    [exercise, lang, shown, htmlColors],
+  );
 
-  if (!exercise) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text style={[appFont(17, 'semibold'), { color: colors.difficulty.hard }]}>{t('exercises.loadError')}</Text>
-      </View>
-    );
-  }
-
-  const total = exercise.solutionSteps.length;
+  const total = exercise?.solutionSteps.length ?? 0;
   const showNext = () => {
-    const next = Math.min(total, visibleSteps + 1);
-    setVisibleSteps(next);
+    const next = Math.min(total, shown + 1);
+    setShown(next);
     // Lösung bis zum letzten Schritt durchgearbeitet
     if (next === total) recordLearningActivity();
   };
-  const button = (label: string, onPress: () => void) => (
-    <PressableScale accessibilityRole="button" onPress={onPress} style={[styles.button, { backgroundColor: colors.accent }]}>
-      <Text style={[appFont(17, 'semibold'), { color: '#FFFFFF' }]}>{label}</Text>
-    </PressableScale>
-  );
 
   return (
-    <ScrollView style={{ backgroundColor: colors.backgroundSecondary }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: t('exercise.title') }} />
-      <MathView html={exerciseDetailHtml(exercise.title, exercise.description)} estimatedHeight={160} />
-      {visibleSteps === 0 ? (
-        button(t('exercise.showSolution'), showNext)
-      ) : (
-        <>
-          <MathView html={exerciseStepsHtml(exercise.solutionSteps.slice(0, visibleSteps), lang)} estimatedHeight={visibleSteps * 140} />
-          {visibleSteps < total && button(t('exercise.nextStep'), showNext)}
-        </>
-      )}
-    </ScrollView>
+    <View style={styles.flex}>
+      <HomePageBackground />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}>
+        <HomeHeader top={12} bottom={24}>
+          <View style={styles.headTop}>
+            <HomePill title={t('exercise.back')} onPress={() => router.back()} />
+            {exercise && <DifficultyBadge difficulty={exercise.difficulty} />}
+          </View>
+          {exercise && (
+            <>
+              <Text style={[appFont(14, 'semibold'), styles.eyebrow, { color: c.secondary }]}>
+                {t('exercise.eyebrow', { n: exercise.points })}
+              </Text>
+              <View style={styles.title}>
+                <ExerciseText text={exercise.title} size={26} bold header />
+              </View>
+              {(exercise.examTypical || exercise.video) && (
+                <View style={styles.badges}>
+                  {exercise.examTypical && <ExamTypicalBadge />}
+                  {exercise.video && <SolutionVideoBadge />}
+                </View>
+              )}
+            </>
+          )}
+        </HomeHeader>
+
+        {exercise ? (
+          <HomeColumn style={styles.body}>
+            <HomeCard style={styles.card}>
+              <ExerciseText text={exercise.description} size={17} onRendered={() => setTaskReady(true)} />
+            </HomeCard>
+
+            {/* Zusätzlich zum Lösungsweg: dieselbe Aufgabe im Video gelöst und erklärt */}
+            {exercise.video && (
+              <HomeCard style={[styles.card, styles.videoCard]}>
+                <View style={styles.videoHead}>
+                  <Text style={[appFont(18, 'bold'), { color: c.ink }]} accessibilityRole="header">
+                    {t('exercise.videoTitle')}
+                  </Text>
+                  <Text style={[appFont(15), { color: c.secondary }]}>{t('exercise.videoText')}</Text>
+                </View>
+                <LessonVideoCard video={exercise.video} isIntro={false} />
+              </HomeCard>
+            )}
+
+            {shown > 0 && (
+              <View style={styles.solutionHead}>
+                <View style={styles.solutionRow}>
+                  <Text style={[appFont(24, 'bold'), { color: c.ink }]} accessibilityRole="header">
+                    {t('exercise.solution')}
+                  </Text>
+                  <Text style={[appFont(13, 'semibold'), { color: c.secondary }]} accessibilityLiveRegion="polite">
+                    {t('exercise.progress', { n: shown, total })}
+                  </Text>
+                </View>
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <SegmentedProgressBar completed={shown} total={total} />
+                </View>
+              </View>
+            )}
+            {(taskReady || shown > 0) && (
+              <View style={shown > 0 ? styles.steps : styles.stepsHidden}>
+                <MathView html={stepsHtml} estimatedHeight={0} />
+              </View>
+            )}
+
+            {shown < total && (
+              <View style={styles.button}>
+                <HomeActionButton
+                  title={t(shown === 0 ? 'exercise.showSolution' : 'exercise.nextStep')}
+                  showsArrow={shown > 0}
+                  onPress={showNext}
+                />
+              </View>
+            )}
+          </HomeColumn>
+        ) : (
+          <Text style={[appFont(17, 'bold'), styles.error, { color: c.ink }]}>{t('exercises.loadError')}</Text>
+        )}
+      </ScrollView>
+      <StatusBarFade />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  content: { padding: 16, gap: 24, paddingBottom: 48 },
-  button: { height: 54, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1 },
+  headTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  eyebrow: { marginTop: 22 },
+  title: { marginTop: 4 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  body: { paddingTop: 24 },
+  card: { padding: 18 },
+  videoCard: { marginTop: 14, gap: 14 },
+  videoHead: { gap: 4 },
+  solutionHead: { gap: 10, paddingHorizontal: 4, marginTop: 30 },
+  solutionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  /** Bis an den Rand, damit die WebView die Kartenschatten nicht abschneidet; das HTML rückt um 16 ein. */
+  steps: { marginTop: 14, marginHorizontal: -16 },
+  stepsHidden: { marginHorizontal: -16 },
+  button: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
+  error: { textAlign: 'center', padding: 40 },
 });

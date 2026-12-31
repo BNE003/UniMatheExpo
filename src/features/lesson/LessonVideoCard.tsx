@@ -24,18 +24,47 @@ const formatDuration = (seconds?: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
+/** Platzhalter, solange es das Video in der gewählten Sprache noch nicht gibt (LessonVideoPlaceholder). */
+function VideoSoon({ title }: { title: string }) {
+  const { colors } = useTheme();
+  const t = useT();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${title}. ${t('lesson.video.soon')}. ${t('lesson.video.soonNote')}`}
+      style={[styles.frame, styles.soon, { borderColor: withAlpha(colors.text, 0.08) }]}>
+      <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id="videoSoon" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#0D142E" />
+            <Stop offset="1" stopColor="#17336B" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#videoSoon)" />
+      </Svg>
+      <View style={styles.soonIcon}>
+        <Icon name={icons.videoSoon} size={24} color="#FFFFFF" />
+      </View>
+      <Text style={[appFont(17, 'bold'), styles.white, styles.centered]}>{t('lesson.video.soon')}</Text>
+      <Text style={[appFont(13), styles.centered, { color: 'rgba(255,255,255,0.75)' }]}>{t('lesson.video.soonNote')}</Text>
+    </View>
+  );
+}
+
 export function LessonVideoCard({ video, isIntro }: { video: LessonVideo; isIntro: boolean }) {
   const { colors } = useTheme();
   const t = useT();
   const [posterFailed, setPosterFailed] = useState(!video.poster);
   const duration = formatDuration(video.durationSeconds);
+  const { url } = video;
 
   return (
     <View style={styles.container}>
+      {url ? (
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={t('lesson.video.play', { title: video.title })}
-        onPress={() => router.push({ pathname: '/video', params: { url: video.url, title: video.title, intro: isIntro ? '1' : '0' } })}
+        onPress={() => router.push({ pathname: '/video', params: { url, title: video.title, intro: isIntro ? '1' : '0' } })}
         style={[styles.frame, { borderColor: withAlpha(colors.text, 0.08) }]}>
         <View style={[StyleSheet.absoluteFill, styles.placeholder]}>
           <Icon name={icons.videoPlaceholder} size={40} color="rgba(255,255,255,0.25)" />
@@ -70,6 +99,9 @@ export function LessonVideoCard({ video, isIntro }: { video: LessonVideo; isIntr
           {duration && <Text style={[appFont(12, 'bold'), styles.white, styles.tabular]}>{duration}</Text>}
         </View>
       </PressableScale>
+      ) : (
+        <VideoSoon title={video.title} />
+      )}
 
       <View style={styles.row}>
         <Icon name={icons.video} size={14} color={colors.accent} />
@@ -79,7 +111,7 @@ export function LessonVideoCard({ video, isIntro }: { video: LessonVideo; isIntr
         </Text>
       </View>
 
-      {posterFailed && video.summary ? (
+      {(posterFailed || !url) && video.summary ? (
         <MathView html={`<div class="lesson-text small">${richText(video.summary)}</div>`} estimatedHeight={120} />
       ) : null}
     </View>
@@ -90,6 +122,9 @@ const styles = StyleSheet.create({
   container: { gap: 12 },
   frame: { aspectRatio: 16 / 9, borderRadius: 18, overflow: 'hidden', borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   placeholder: { backgroundColor: '#0D142E', alignItems: 'center', justifyContent: 'center' },
+  soon: { paddingHorizontal: 24, gap: 10 },
+  soonIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  centered: { textAlign: 'center' },
   playButton: {
     width: 64,
     height: 64,

@@ -1,5 +1,5 @@
 /**
- * Ablauf des Onboardings (OnboardingCoordinator.swift, OnboardingManager.swift): dreizehn Schritte auf
+ * Ablauf des Onboardings (OnboardingCoordinator.swift, OnboardingManager.swift): vierzehn Schritte (flow.ts) auf
  * blauem Karoraster, oben Zurück und Fortschritt (nicht auf der Willkommensseite). Statt der
  * Kaufseite zeigt der letzte Schritt, dass alles kostenlos und ohne Werbung ist; „Plan starten“
  * startet dort den Lernplan.
@@ -14,31 +14,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from '@/i18n';
 import { createPlanFromOnboarding } from '@/storage/learningPlan';
 import { completeOnboarding, loadAnswers, loadOnboardingScreen, saveAnswers, saveOnboardingScreen, type OnboardingAnswers } from '@/storage/onboarding';
+import { markWhatsNewSeen } from '@/storage/whatsNew';
 import { ForcedScheme } from '@/theme/ThemeProvider';
 
+import { SCREENS, previousIndex, restoredIndex, screenProgress, type Screen } from './flow';
 import { GridBackground, OnboardingContext, OnboardingHeader, makeT, type OnboardingContextValue } from './kit';
 import { ExamPreviewScreen, HurdleSolutionsScreen, TopicShowcaseScreen } from './screens/content';
 import { FreeScreen } from './screens/free';
 import { BuildingPlanScreen, PlanSummaryScreen } from './screens/plan';
 import { DailyTimeScreen, ExamSelectionScreen, ExamTimingScreen, FitnessScreen, GoalScreen, HurdlesScreen } from './screens/questions';
+import { VideosScreen } from './screens/videos';
 import { WelcomeScreen } from './screens/welcome';
-
-const SCREENS = [
-  'welcome',
-  'examSelection',
-  'examPreview',
-  'examTiming',
-  'fitness',
-  'hurdles',
-  'hurdleSolutions',
-  'goal',
-  'dailyTime',
-  'topicsShowcase',
-  'buildingPlan',
-  'planSummary',
-  'free',
-] as const;
-type Screen = (typeof SCREENS)[number];
 
 const COMPONENTS: Record<Exclude<Screen, 'free'>, ComponentType> = {
   welcome: WelcomeScreen,
@@ -51,23 +37,10 @@ const COMPONENTS: Record<Exclude<Screen, 'free'>, ComponentType> = {
   goal: GoalScreen,
   dailyTime: DailyTimeScreen,
   topicsShowcase: TopicShowcaseScreen,
+  videos: VideosScreen,
   buildingPlan: BuildingPlanScreen,
   planSummary: PlanSummaryScreen,
 };
-
-/** Fortschritt 0…1 für den Balken oben; die Willkommensseite zählt nicht mit (screenProgress). */
-export const screenProgress = (index: number) => (index <= 0 ? 0 : index / SCREENS.length);
-
-/** Gespeicherter Schritt; der Ladescreen soll nie mitten drin wieder auftauchen (loadCurrentScreen). */
-function initialIndex(): number {
-  const saved = loadOnboardingScreen();
-  const screen = saved === 'buildingPlan' ? 'planSummary' : saved;
-  const index = SCREENS.findIndex((s) => s === screen);
-  return index >= 0 ? index : 0;
-}
-
-/** Zurück springt über den Ladescreen hinweg (OnboardingScreen.previous). */
-const previousIndex = (index: number) => (SCREENS[index - 1] === 'buildingPlan' ? index - 2 : index - 1);
 
 const SHIFT = 36;
 const slide = (from: number): EntryExitAnimationFunction => () => {
@@ -91,7 +64,7 @@ const exit: EntryExitAnimationFunction = () => {
 export function OnboardingFlow({ onDone }: { onDone: () => void }) {
   const lang = useLang();
   const insets = useSafeAreaInsets();
-  const [index, setIndex] = useState(initialIndex);
+  const [index, setIndex] = useState(() => restoredIndex(loadOnboardingScreen()));
   const [back, setBack] = useState(false);
   const [answers, setAnswers] = useState<OnboardingAnswers>(loadAnswers);
   const screen = SCREENS[index];
@@ -105,6 +78,7 @@ export function OnboardingFlow({ onDone }: { onDone: () => void }) {
   const finish = useCallback(() => {
     createPlanFromOnboarding(answers.examKey ?? '');
     completeOnboarding();
+    markWhatsNewSeen();
     onDone();
   }, [answers.examKey, onDone]);
 

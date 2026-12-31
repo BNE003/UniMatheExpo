@@ -10,7 +10,7 @@ import { loadLanguage, saveLanguage } from '@/storage/settings';
 
 import { ui, type UiKey } from './ui';
 
-function deviceLanguage(): Lang {
+export function deviceLanguage(): Lang {
   const code = getLocales()[0]?.languageCode;
   return code === 'de' ? 'de' : 'en';
 }

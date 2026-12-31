@@ -6,21 +6,15 @@ import { test } from 'node:test';
 import type { Lesson } from '../src/content/types';
 import { checkHtml, lessonStepSegments } from '../src/math/templates';
 
-const root = join(import.meta.dirname, '../assets/content/de');
-const lessons: Lesson[] = readdirSync(root).flatMap((dir) => {
-  try {
-    return [JSON.parse(readFileSync(join(root, dir, 'lesson.json'), 'utf8')) as Lesson];
-  } catch {
-    return [];
-  }
-});
+const root = join(import.meta.dirname, '../assets/content/de/lessons');
+const lessons = readdirSync(root).map((file) => JSON.parse(readFileSync(join(root, file), 'utf8')) as Lesson);
 const steps = lessons.flatMap((l) => l.steps);
 
 test('Lernvideos verweisen auf R2 und haben ein Vorschaubild', () => {
   const videos = steps.flatMap((s) => (s.video ? [s.video] : []));
   assert.ok(videos.length >= 60);
   for (const v of videos) {
-    assert.match(v.url, /^https:\/\/.+\.mp4$/, v.id);
+    assert.match(v.url ?? '', /^https:\/\/.+\.mp4$/, v.id);
     assert.ok(v.poster, v.id);
   }
 });

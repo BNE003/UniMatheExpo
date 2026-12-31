@@ -3,13 +3,14 @@
  * eine Übung mit assets/math/renderer.html im Browser (gleiche Vorlagen wie in der App).
  * Dient zum Prüfen der Formeldarstellung ohne Android-Gerät.
  *
- *   npm run preview-math -- [themen-id] [lang]     (Standard: 3.3 de)
+ *   npm run preview-math -- [themen-id] [lang]     (Standard: la-gauss de)
  *   python3 -m http.server 8765   # im Projektordner, dann http://localhost:8765/.preview/math-preview.html
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import type { ExerciseFile, Lang, Lesson, Summary } from '../src/content/types';
+import { loadExercises, loadLesson, loadSummary } from '../src/content/load';
+import type { Lang } from '../src/content/types';
 import {
   examDescriptionHtml,
   examStepBodyHtml,
@@ -23,12 +24,12 @@ import { parseSolutionStep } from '../src/domain/exam';
 import { webColors } from '../src/theme/tokens';
 
 const ROOT = resolve(__dirname, '..');
-const [topicId = '3.3', lang = 'de'] = process.argv.slice(2) as [string?, Lang?];
-const read = <T>(rel: string): T => JSON.parse(readFileSync(join(ROOT, 'assets/content', lang, topicId, rel), 'utf8'));
+const [topicId = 'la-gauss', lang = 'de'] = process.argv.slice(2) as [string?, Lang?];
 
-const lesson = read<Lesson>('lesson.json');
-const summary = read<Summary>('summary.json');
-const exercises = read<ExerciseFile>('exercises.json');
+const lesson = loadLesson(lang, topicId);
+const summary = loadSummary(lang, topicId);
+const exercises = loadExercises(lang, topicId);
+if (!lesson || !summary || !exercises) throw new Error(`Thema ${topicId} (${lang}) nicht gefunden`);
 
 const vars = (scheme: 'light' | 'dark') => {
   const c = webColors[scheme];

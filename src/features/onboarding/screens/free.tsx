@@ -1,5 +1,5 @@
 /**
- * 13 · „Und das Beste: 100 % kostenlos.“ – letzter Schritt des Onboardings an der Stelle der
+ * 14 · „Und das Beste: 100 % kostenlos.“ – letzter Schritt des Onboardings an der Stelle der
  * iOS-Kaufseite: kein Preis, keine Werbung, kein Abo. „Plan starten“ beendet das Onboarding.
  */
 import { StyleSheet, Text, View } from 'react-native';

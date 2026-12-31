@@ -21,12 +21,14 @@ export function escapeHtml(text: string): string {
  * (LessonRichText.keepPunctuationWithMath).
  */
 export function keepPunctuationWithMath(html: string): string {
-  return html.replace(/([(„]?)(\\\(.*?\\\))([.,;:!?)“]*)/g, '<span class="nowrap">$1$2$3</span>');
+  return html.replace(/([(„“]?)(\\\(.*?\\\))([.,;:!?)“”]*)/g, '<span class="nowrap">$1$2$3</span>');
 }
 
-/** Fließtext mit Inline-Formeln \( … \) (LessonRichText). */
+/** Fließtext mit Inline-Formeln \( … \) und `**fett**` (LessonRichText). */
 export function richText(text: string): string {
-  return keepPunctuationWithMath(escapeHtml(text)).replaceAll('\n', '<br>');
+  return keepPunctuationWithMath(escapeHtml(text))
+    .replaceAll('\n', '<br>')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 }
 
 const labels = {
@@ -35,9 +37,9 @@ const labels = {
 } as const;
 
 /** Abgesetzte Formel mit Auto-Verkleinern und eigenem Scrollbalken (LessonFormulaView). */
-export function formulaBox(formula: string, lang: Lang): string {
+export function formulaBox(formula: string, lang: Lang, compact = false): string {
   return [
-    '<div class="formula-card">',
+    `<div class="formula-card${compact ? ' compact' : ''}">`,
     `<div class="fx-scroll"><div class="fx-inner">$$${escapeHtml(formula)}$$</div></div>`,
     '<div class="fx-track"><div class="fx-thumb"></div></div>',
     `<div class="fx-hint">← ${labels[lang].swipe} →</div>`,
@@ -48,18 +50,37 @@ export function formulaBox(formula: string, lang: Lang): string {
 function bulletTile(text: string, index: number): string {
   const split = bulletTerm(text);
   const body = split
-    ? `<strong>${escapeHtml(split.term)}</strong> – ${escapeHtml(split.rest)}`
+    ? `<strong>${richText(split.term)}</strong> – ${richText(split.rest)}`
     : richText(text);
   return `<div class="bullet"><span class="bullet-num">${index + 1}</span><div class="bullet-text">${body}</div></div>`;
 }
 
-function textBlocksHtml(text: string): string {
+/** Breite Tabellen lassen sich waagerecht wischen (LessonTable). */
+function tableHtml(rows: string[][]): string {
+  const cells = (row: string[], tag: 'th' | 'td') => `<tr>${row.map((cell) => `<${tag}>${richText(cell)}</${tag}>`).join('')}</tr>`;
+  return (
+    `<div class="lesson-table"><table><thead>${rows.slice(0, 1).map((r) => cells(r, 'th')).join('')}</thead>` +
+    `<tbody>${rows.slice(1).map((r) => cells(r, 'td')).join('')}</tbody></table></div>`
+  );
+}
+
+/** Text einer Lektion oder Aufgabe (LessonTextBlocks); `small` = 15 pt, `task` = 16 pt statt 17 pt. */
+export function textBlocksHtml(text: string, lang: Lang, size: '' | 'small' | 'task' = ''): string {
   return textBlocks(text)
-    .map((block) =>
-      block.kind === 'paragraph'
-        ? `<div class="lesson-text">${richText(block.text)}</div>`
-        : `<div class="bullets">${block.items.map(bulletTile).join('')}</div>`,
-    )
+    .map((block) => {
+      switch (block.kind) {
+        case 'paragraph':
+          return `<div class="lesson-text ${size}">${richText(block.text)}</div>`;
+        case 'bullets':
+          return `<div class="bullets">${block.items.map(bulletTile).join('')}</div>`;
+        case 'formula':
+          return formulaBox(block.formula, lang, size !== '');
+        case 'table':
+          return tableHtml(block.rows);
+        case 'quote':
+          return `<div class="lesson-quote lesson-text task">${richText(block.text)}</div>`;
+      }
+    })
     .join('');
 }
 
@@ -86,7 +107,7 @@ function tailHtml(step: LessonStep, lang: Lang): string {
  * Die Verständnisfrage hat ihren eigenen Teil (`checkHtml`), weil sie sich beim Antippen ändert.
  */
 export function lessonStepSegments(step: LessonStep, lang: Lang): { before: string; after: string | null } {
-  const before = textBlocksHtml(step.text);
+  const before = textBlocksHtml(step.text, lang);
   const after = tailHtml(step, lang);
   if (step.visual || step.video) return { before, after: after || null };
   return { before: before + after, after: null };
@@ -127,7 +148,7 @@ export function checkHtml(check: LessonCheck, selected: number | null, lang: Lan
   );
 }
 
-/** Zusammenfassung (TopicDetailView → LaTeXView mit markdownContent). */
+/** Lösungsweg des Matrixrechners (LaTeXView). Themen: `topicSummaryHtml` in src/features/summary/html.ts. */
 export function summaryHtml(html: string): string {
   return `<div class="content-container summary">${html}</div>`;
 }
@@ -159,59 +180,8 @@ export function examStepBodyHtml(body: string): string {
   return `<div class="x-exam"><p class="x-expl last">${lineBreaks(bold(body))}</p></div>`;
 }
 
-/** Aufgabentext/Lösungsschritt (ExerciseDetailView: addHtmlLineBreaks). */
-export function exerciseTextHtml(text: string): string {
-  return `<div class="content-container exercise">${text.replaceAll('\n', '<br>')}</div>`;
-}
-
-// ---------------------------------------------------------------------------
-// Übungen (ContentView.swift: ExercisesView/ExerciseCard, Views/ExerciseDetailView.swift)
-
-const exerciseLabels = {
-  de: { points: 'Punkte', start: 'Start', step: 'Schritt', easy: 'Einfach', medium: 'Mittel', hard: 'Schwer' },
-  en: { points: 'points', start: 'Start', step: 'Step', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
-} as const;
-
-interface ExerciseLike {
-  id: number;
-  title: string;
-  description: string;
-  difficulty: 'easy' | 'medium' | 'hard';
-  points: number;
-}
-
-/**
- * Alle Aufgaben eines Schwierigkeitsgrads in einem Dokument. Ein Tippen auf eine Karte meldet
- * `open:<id>` (MathView.onAction).
- */
-export function exerciseListHtml(exercises: readonly ExerciseLike[], lang: Lang): string {
-  const l = exerciseLabels[lang];
-  const cards = exercises.map(
-    (e) =>
-      `<div class="ex-card" data-action="open:${e.id}" role="button">` +
-      `<div class="ex-card-head"><div class="ex-card-title">${lineBreaks(e.title)}</div><div class="ex-points">${e.points} ${l.points}</div></div>` +
-      `<div class="ex-card-desc">${lineBreaks(e.description)}</div>` +
-      `<div class="ex-card-foot"><span class="ex-badge ${e.difficulty}">${l[e.difficulty]}</span><span class="ex-start">${l.start}</span></div>` +
-      `</div>`,
-  );
-  return `<div class="ex-list">${cards.join('')}</div>`;
-}
-
-/** Aufgabenkarte der Detailseite. */
-export function exerciseDetailHtml(title: string, description: string): string {
-  return (
-    `<div class="ex-card static"><div class="ex-card-title">${lineBreaks(title)}</div>` +
-    `<div class="ex-card-desc">${lineBreaks(description)}</div></div>`
-  );
-}
-
-/** Aufgedeckte Lösungsschritte (SolutionStepView). */
-export function exerciseStepsHtml(steps: readonly string[], lang: Lang): string {
-  const label = exerciseLabels[lang].step;
-  return steps
-    .map((s, i) => `<div class="ex-step"><div class="ex-step-head">${label} ${i + 1}</div><div>${lineBreaks(s)}</div></div>`)
-    .join('');
-}
+/** Übungen: Kartenliste, Aufgabentext und Lösungsschritte. */
+export { exerciseDetailHtml, exerciseListHtml, exerciseStepsHtml, exerciseTextHtml } from '@/features/exercises/html';
 
 // ---------------------------------------------------------------------------
 // Karteikarten (FlashcardFace in Views/FlashcardReviewView.swift)
