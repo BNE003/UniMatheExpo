@@ -1,11 +1,9 @@
 /**
  * Aktionen der Einstellungen: Links (Support, Rechtliches), Bewertung (SettingsView.swift, SettingsModel.swift).
  */
-import * as StoreReview from 'expo-store-review';
 import * as WebBrowser from 'expo-web-browser';
-import { Linking } from 'react-native';
 
-import { links } from '@/config/links';
+import { openPlayStore } from '@/features/review/playStore';
 
 /** Webseite im In-App-Browser öffnen (Custom Tabs auf Android). */
 export function openWebPage(url: string) {
@@ -13,17 +11,8 @@ export function openWebPage(url: string) {
 }
 
 /**
- * „Bewerten“: In-App-Bewertungsdialog von Google Play, sonst der Store-Eintrag.
- * Google zeigt den Dialog nur für Installationen aus Play und nicht beliebig oft.
+ * „Bewerten“: öffnet immer den Store-Eintrag, unabhängig von den automatischen Anfragen (AppStoreReviewPage).
+ * Google rät davon ab, den In-App-Dialog an einen Knopf zu hängen: Er erscheint nicht beliebig oft, der Tipp
+ * bliebe dann ohne Wirkung.
  */
-export async function rateApp() {
-  try {
-    if ((await StoreReview.isAvailableAsync()) && (await StoreReview.hasAction())) {
-      await StoreReview.requestReview();
-      return;
-    }
-  } catch {
-    // auf den Store-Link ausweichen
-  }
-  await Linking.openURL(StoreReview.storeUrl() ?? links.playStore);
-}
+export const rateApp = () => void openPlayStore();

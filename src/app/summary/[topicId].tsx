@@ -15,6 +15,7 @@ import { findTopic, loadSummary } from '@/content/load';
 import { catalogTile } from '@/domain/catalog';
 import { topicSummaryHtml } from '@/features/summary/html';
 import { GRID_SPACING, HEADER_BLUE, HEADER_GRID, paper } from '@/features/summary/palette';
+import { useReviewActivity } from '@/features/review';
 import { useLang, useT } from '@/i18n';
 import { MathView } from '@/math/MathView';
 import { useRendered } from '@/math/useRendered';
@@ -30,6 +31,8 @@ export default function SummaryScreen() {
   const t = useT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+
+  useReviewActivity('reading');
 
   const summary = loadSummary(lang, topicId);
   // `cardTitle` enthält weiche Trennstellen, lange Wörter brechen dadurch sauber um.

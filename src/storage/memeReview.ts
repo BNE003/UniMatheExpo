@@ -6,7 +6,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import { knownActiveSeconds, type MemeReviewState } from '@/domain/memeReview';
 
-import { loadReviewState } from './review';
+import { countLegacyVideos } from './review';
 
 const KEYS = {
   activeSeconds: 'memeReviewActiveSeconds',
@@ -62,7 +62,7 @@ export function loadMemeReviewState(): MemeReviewState {
 
 /** Beim ersten Start mit dieser Funktion: nachweisbare frühere Nutzung von Bestandsnutzern übernehmen. */
 export function initActiveSeconds() {
-  if (read(KEYS.activeSeconds) === null) write(KEYS.activeSeconds, String(knownActiveSeconds(loadReviewState().watchedVideos)));
+  if (read(KEYS.activeSeconds) === null) write(KEYS.activeSeconds, String(knownActiveSeconds(countLegacyVideos())));
 }
 
 export function addActiveSeconds(seconds: number) {

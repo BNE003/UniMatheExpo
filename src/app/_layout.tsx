@@ -12,7 +12,8 @@ import { OnboardingLaunch } from '@/features/celebration/OnboardingLaunch';
 import { MemeReviewLayer } from '@/features/memeReview/MemeReviewLayer';
 import { OnboardingRestartContext } from '@/features/onboarding/control';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
-import { registerLaunch } from '@/features/review';
+import { REVIEW_CONFIG } from '@/config/review';
+import { reviewManager, startReviewManager, useReviewPresenter } from '@/features/review';
 import { WhatsNewContext } from '@/features/whatsNew/control';
 import { WhatsNewScreen } from '@/features/whatsNew/WhatsNewScreen';
 import { LanguageProvider } from '@/i18n';
@@ -38,10 +39,8 @@ function RootStack() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background);
   }, [colors.background]);
-  // Ersten Start merken: Die Bewertungsabfrage kommt nur nach Erfolgserlebnissen (ReviewPrompter.swift).
-  useEffect(() => {
-    registerLaunch();
-  }, []);
+  // Sitzungen und Lernzeit für die Bewertungsanfrage
+  useEffect(() => startReviewManager(), []);
   // Zugang (Bestandsnutzer, Käufe) prüfen, auch bei jeder Rückkehr in die App.
   useEffect(() => startAccessChecks(), []);
   // Onboarding beim ersten Öffnen (bis es abgeschlossen ist) und nach dem Zurücksetzen in den Einstellungen.
@@ -55,6 +54,7 @@ function RootStack() {
   const openWhatsNew = useCallback(() => setWhatsNew('again'), []);
   const closeWhatsNew = useCallback(() => {
     markWhatsNewSeen();
+    reviewManager.pause(REVIEW_CONFIG.updatePause);
     setWhatsNew(null);
   }, []);
   // Übergangsanimation nach dem Onboarding; unter ihr entsteht die App.
@@ -71,7 +71,8 @@ function RootStack() {
     </WhatsNewContext.Provider>
   );
   return (
-    <View style={styles.flex}>
+    // Beobachtet Berührungen nur, ohne sie aufzuhalten: Wer weitermacht, wird nicht nach einer Bewertung gefragt.
+    <View style={styles.flex} onTouchStart={() => reviewManager.userTouched()}>
       <View style={styles.flex} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
         {!onboardingDone ? <OnboardingFlow onDone={() => setLaunching(true)} /> : whatsNew === 'start' ? <WhatsNewScreen onClose={closeWhatsNew} /> : app}
       </View>
@@ -82,6 +83,7 @@ function RootStack() {
 }
 
 function AppStack() {
+  useReviewPresenter();
   const { colors } = useTheme();
   return (
     <MemeReviewLayer>

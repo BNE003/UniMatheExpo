@@ -21,9 +21,8 @@ import { previewRating, stateFor } from '@/storage/flashcards';
 import { phaseColors, useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 import { useSuccessHaptic } from '@/features/haptics';
-import { reviewSessionEarnsReview } from '@/domain/reviewPrompt';
 import { recordLearningActivity } from '@/features/memeReview';
-import { requestReview } from '@/features/review';
+import { reviewManager, useReviewActivity } from '@/features/review';
 
 export default function FlashcardReviewScreen() {
   const c = useHomeColors();
@@ -35,10 +34,8 @@ export default function FlashcardReviewScreen() {
   const [revealed, setRevealed] = useState(false);
   // Zeitpunkt für die Beschriftungen; wird beim Aufdecken neu gesetzt.
   const [now, setNow] = useState(Date.now);
-  useSuccessHaptic(session.isFinished, () => {
-    recordLearningActivity();
-    if (reviewSessionEarnsReview(session.total)) requestReview('flashcardsCompleted');
-  });
+  useSuccessHaptic(session.isFinished, recordLearningActivity);
+  useReviewActivity('flashcards');
   const reveal = () => {
     if (revealed) return;
     setNow(Date.now());
@@ -55,6 +52,7 @@ export default function FlashcardReviewScreen() {
 
   const rate = (rating: CardRating) => {
     setRevealed(false);
+    if (session.current) reviewManager.record({ kind: 'flashcard', id: session.current.id });
     session.rate(rating);
   };
   const undo = () => {

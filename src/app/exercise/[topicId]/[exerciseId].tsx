@@ -3,7 +3,7 @@
  * Alle Schritte sind frei. Mit `archive=1` aus den Übungen vor UniMathe 2.0.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +24,7 @@ import { exerciseStepsHtml } from '@/features/exercises/html';
 import { useExerciseHtmlColors } from '@/features/exercises/useExerciseHtmlColors';
 import { LessonVideoCard } from '@/features/lesson/LessonVideoCard';
 import { recordLearningActivity } from '@/features/memeReview';
+import { reviewManager, useReviewActivity } from '@/features/review';
 import { useLang, useT } from '@/i18n';
 import { MathView } from '@/math/MathView';
 import { useHomeColors } from '@/theme/homeStyle';
@@ -51,6 +52,18 @@ export default function ExerciseScreen() {
   );
 
   const total = exercise?.solutionSteps.length ?? 0;
+  // Beim Verlassen: Mit vollständig aufgedeckter Lösung gilt die Aufgabe als bearbeitet, egal ob selbst gelöst.
+  const startTime = useRef<number | null>(null);
+  useReviewActivity('exercise', {
+    onEnd: () => {
+      const spent = reviewManager.activeTime() - (startTime.current ?? Infinity);
+      if (total > 0 && shown === total && spent >= reviewManager.config.exerciseTime)
+        reviewManager.record({ kind: 'exercise', id: `${archive === '1' ? 'archive/' : ''}${topicId}/${exerciseId}` });
+    },
+  });
+  useEffect(() => {
+    startTime.current ??= reviewManager.activeTime();
+  }, []);
   const showNext = () => {
     const next = Math.min(total, shown + 1);
     setShown(next);

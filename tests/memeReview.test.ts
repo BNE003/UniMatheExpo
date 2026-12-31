@@ -4,15 +4,17 @@ import { test } from 'node:test';
 import { MEME_REVIEW_CONFIG as config } from '../src/config/memeReview';
 import {
   allowsNativeReview,
+  DAY,
   examCountsAsActivity,
   isMemeReviewEligible,
   isReturnToOverview,
   knownActiveSeconds,
+  minimumGap,
   videoCountsAsActivity,
   type MemeReviewContext,
   type MemeReviewState,
 } from '../src/domain/memeReview';
-import { DAY } from '../src/domain/reviewPrompt';
+
 
 const NOW = Date.UTC(2026, 11, 22, 12);
 const state = (patch: Partial<MemeReviewState> = {}): MemeReviewState => ({
@@ -51,21 +53,21 @@ test('Karte: wartet die Sperrfrist einer nativen Anfrage ab', () => {
   assert.equal(eligible({}, { nativeAttempts: [NOW - 60 * DAY, NOW - 20 * DAY] }), false);
 });
 
-test('Nativer Dialog: während der Kampagne erst nach der Karte und 14 Tagen', () => {
+test('Nativer Dialog: während der Kampagne erst nach der Karte und einer Woche', () => {
   const allowed = (patch: Partial<MemeReviewState>, now = NOW) => allowsNativeReview(config, state(patch), true, now);
   const closed = { shown: true, shownAt: NOW - 1000, closedAt: NOW };
   assert.equal(allowed({}), false);
-  assert.equal(allowed(closed, NOW + 14 * DAY - 1), false);
-  assert.equal(allowed(closed, NOW + 14 * DAY), true);
+  assert.equal(allowed(closed, NOW + 7 * DAY - 1), false);
+  assert.equal(allowed(closed, NOW + 7 * DAY), true);
   // App während der offenen Karte beendet: Frist ab dem Anzeigen
-  assert.equal(allowed({ shown: true, shownAt: NOW }, NOW + 13 * DAY), false);
-  assert.equal(allowed({ shown: true, shownAt: NOW }, NOW + 14 * DAY), true);
+  assert.equal(allowed({ shown: true, shownAt: NOW }, NOW + 6 * DAY), false);
+  assert.equal(allowed({ shown: true, shownAt: NOW }, NOW + 7 * DAY), true);
 });
 
 test('Nativer Dialog: nach geöffnetem Store nie mehr, nach gescheitertem Öffnen wie geschlossen', () => {
   const clicked = { shown: true, shownAt: NOW, clicked: true, closedAt: NOW };
   assert.equal(allowsNativeReview(config, state({ ...clicked, storeOpened: true }), true, NOW + 1000 * DAY), false);
-  assert.equal(allowsNativeReview(config, state(clicked), true, NOW + 14 * DAY), true);
+  assert.equal(allowsNativeReview(config, state(clicked), true, NOW + 7 * DAY), true);
 });
 
 test('Nach dem Ende der Kampagne: normale Logik, Entscheidungen bleiben', () => {
@@ -109,4 +111,12 @@ test('Klausur: gelöste Aufgabe, zwei vollständig angesehene Lösungen oder abg
   assert.equal(examCountsAsActivity(config, { ...exam, solutionsViewed: 2 }), true);
   assert.equal(examCountsAsActivity(config, { ...exam, solvedCount: 1 }), true);
   assert.equal(examCountsAsActivity(config, { ...exam, timeUp: true }), true);
+});
+
+test('Karte: Pause nach nativen Anfragen 0, 7, 30, 90 Tage; älter als ein Jahr zählt nicht', () => {
+  assert.equal(minimumGap([], NOW), 0);
+  assert.equal(minimumGap([NOW - DAY], NOW), 7 * DAY);
+  assert.equal(minimumGap([NOW - 40 * DAY, NOW - DAY], NOW), 30 * DAY);
+  assert.equal(minimumGap([NOW - 100 * DAY, NOW - 40 * DAY, NOW - DAY], NOW), 90 * DAY);
+  assert.equal(minimumGap([NOW - 400 * DAY], NOW), 0);
 });

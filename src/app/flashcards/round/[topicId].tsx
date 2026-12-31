@@ -22,9 +22,8 @@ import { cardsForTopic } from '@/storage/flashcards';
 import { useFlashcardColors, useHomeColors } from '@/theme/homeStyle';
 import { appFont, displayFont } from '@/theme/tokens';
 import { useSuccessHaptic } from '@/features/haptics';
-import { roundEarnsReview } from '@/domain/reviewPrompt';
 import { recordLearningActivity } from '@/features/memeReview';
-import { requestReview } from '@/features/review';
+import { reviewManager, useReviewActivity } from '@/features/review';
 
 export default function FlashcardRoundScreen() {
   const { topicId, shuffle } = useLocalSearchParams<{ topicId: string; shuffle?: string }>();
@@ -38,11 +37,8 @@ export default function FlashcardRoundScreen() {
   const [revealed, setRevealed] = useState(false);
   const topicTitle = findDeckTopic(topicId)?.topic.title[lang] ?? '';
 
-  // Nur nach einer gelungenen Runde nach einer Bewertung fragen, nicht nach einem Frust-Erlebnis.
-  useSuccessHaptic(session.isFinished, () => {
-    recordLearningActivity();
-    if (roundEarnsReview(session.total, session.knownCount)) requestReview('flashcardsCompleted', 1.0);
-  });
+  useSuccessHaptic(session.isFinished, recordLearningActivity);
+  useReviewActivity('flashcards');
 
   const reveal = () => {
     if (revealed) return;
@@ -50,6 +46,7 @@ export default function FlashcardRoundScreen() {
   };
   const answer = (knew: boolean) => {
     setRevealed(false);
+    if (session.current) reviewManager.record({ kind: 'flashcard', id: session.current.id });
     session.answer(knew);
   };
   const goBack = () => {

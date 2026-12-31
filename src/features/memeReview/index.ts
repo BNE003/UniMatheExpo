@@ -3,9 +3,8 @@
  * Die Sichtbarkeit liegt außerhalb von React, damit es nie zwei Karten gibt.
  */
 import { useSyncExternalStore } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
-import { links } from '@/config/links';
 import { MEME_REVIEW_CONFIG } from '@/config/memeReview';
 import { allowsNativeReview, isMemeReviewEligible } from '@/domain/memeReview';
 import {
@@ -17,8 +16,9 @@ import {
   recordMemeReviewShown,
   recordMemeReviewStoreOpened,
 } from '@/storage/memeReview';
+import { openPlayStore } from '@/features/review/playStore';
 import { isOnboardingComplete } from '@/storage/onboarding';
-import { loadReviewState } from '@/storage/review';
+import { loadReviewAttempts } from '@/storage/review';
 
 import { trackMemeReview, type DismissMethod } from './analytics';
 
@@ -47,7 +47,7 @@ export function canShowMemeReview(): boolean {
   const eligible = isMemeReviewEligible(MEME_REVIEW_CONFIG, loadMemeReviewState(), {
     isAndroid,
     onboardingComplete: isOnboardingComplete(),
-    nativeAttempts: loadReviewState().attempts,
+    nativeAttempts: loadReviewAttempts(),
     now: Date.now(),
   });
   if (eligible && markMemeReviewEligible()) trackMemeReview('meme_review_eligible');
@@ -85,16 +85,3 @@ export async function memeReviewClicked() {
 
 /** Nach der Schließanimation. */
 export const memeReviewDidHide = () => setVisible(false);
-
-/** Play-Store-App, sonst die Webadresse. */
-async function openPlayStore(): Promise<boolean> {
-  for (const url of [links.playStoreApp, links.playStore]) {
-    try {
-      await Linking.openURL(url);
-      return true;
-    } catch {
-      // nächste Adresse versuchen
-    }
-  }
-  return false;
-}

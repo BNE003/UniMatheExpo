@@ -61,7 +61,16 @@ export interface DragMessage {
 }
 
 /** Mit `key` je Schritt neu anlegen. */
-export function DragTask({ task, onMessage }: { task: LessonTask; onMessage: (message: DragMessage | null) => void }) {
+export function DragTask({
+  task,
+  onMessage,
+  onChecked,
+}: {
+  task: LessonTask;
+  onMessage: (message: DragMessage | null) => void;
+  /** „Prüfen“ getippt */
+  onChecked: () => void;
+}) {
   const { colors } = useTheme();
   const en = useLang() === 'en';
   const tiles = useMemo(() => task.tiles ?? [], [task]);
@@ -106,6 +115,7 @@ export function DragTask({ task, onMessage }: { task: LessonTask; onMessage: (me
   const verify = () => {
     const { board: next, mistakes } = check(board);
     setBoard(next);
+    onChecked();
     if (isSolved(next)) {
       haptics.success();
       onMessage({ solved: true, text: task.hint ?? (en ? 'Everything is in place.' : 'Alles liegt richtig.') });

@@ -24,6 +24,12 @@ export function taskAction(state: TaskState, action: string): TaskState {
   return line ? { ...state, line: Number(line[1]) } : state;
 }
 
+/** Ergebnis zu sehen: Zeile gewählt oder alle Teillösungen aufgedeckt. Zieh-Aufgaben melden ihr „Prüfen“ selbst. */
+export function isEvaluated(task: LessonTask, state: TaskState): boolean {
+  if (task.type === 'findError') return state.line !== null;
+  return task.type === 'exam' && state.shown > 0 && state.shown >= (task.parts?.length ?? 0);
+}
+
 export type Tint = 'blue' | 'green' | 'orange';
 const feedback = (title: string, text: string, tint: Tint, lang: Lang, still = false) =>
   `<div class="task-feedback ${tint}${still ? ' still' : ''}"><div class="task-title">${title}</div>${textBlocksHtml(text, lang, 'small')}</div>`;

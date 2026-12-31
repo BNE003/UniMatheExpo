@@ -23,10 +23,9 @@ import { Icon } from '@/components/ui';
 import { icons } from '@/content/icons';
 import { MEME_REVIEW_CONFIG } from '@/config/memeReview';
 import { videoCountsAsActivity } from '@/domain/memeReview';
-import { videoCountsAsWatched } from '@/domain/reviewPrompt';
 import { useVideoCaptureProtection } from '@/features/lesson/useVideoCaptureProtection';
 import { recordLearningActivity } from '@/features/memeReview';
-import { videoWatched } from '@/features/review';
+import { reviewManager } from '@/features/review';
 import { VideoWatermark } from '@/features/lesson/VideoWatermark';
 import { useT } from '@/i18n';
 import { appFont } from '@/theme/tokens';
@@ -45,8 +44,11 @@ export default function VideoScreen() {
   const watchedSeconds = useRef(new Set<number>());
   const previousTime = useRef(0);
   const activityRecorded = useRef(false);
+  /** Länge für die Auswertung beim Schließen; der Player ist dann schon freigegeben. */
+  const duration = useRef(0);
   const recordPlayback = (time: number) => {
     if (!Number.isFinite(time) || time < 0) return;
+    duration.current = player.duration;
     const previous = previousTime.current;
     previousTime.current = time;
     if (time < previous || time - previous > 2) return;
@@ -61,13 +63,18 @@ export default function VideoScreen() {
   const { status, error } = useEvent(player, 'statusChange', { status: player.status, error: undefined });
 
   // Am Ende automatisch zurück zur Lektion
-  // Ein fast ganz gesehenes Video zählt für die Bewertungsabfrage (LandscapePlayerController.onWatched).
   useEventListener(player, 'playToEnd', () => {
     recordPlayback(player.duration);
-    const watched = videoCountsAsWatched(watchedSeconds.current.size, player.duration);
     if (router.canGoBack()) router.back();
-    if (watched && url) videoWatched(url);
   });
+
+  // Am Ende wie beim vorzeitigen Schließen: Für die Bewertungsanfrage zählt, wie viel wirklich gelaufen ist.
+  useEffect(() => {
+    const token = {};
+    const seconds = watchedSeconds.current;
+    reviewManager.begin('video', token);
+    return () => reviewManager.endVideo(token, url, seconds.size, duration.current);
+  }, [url]);
 
   useEffect(() => {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => undefined);

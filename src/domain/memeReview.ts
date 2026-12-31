@@ -4,7 +4,13 @@
  */
 import type { MemeReviewConfig } from '@/config/memeReview';
 
-import { DAY, minimumGap } from './reviewPrompt';
+export const DAY = 24 * 60 * 60 * 1000;
+
+/** So lange wartet die Karte nach nativen Anfragen: 7, 30, dann 90 Tage. Älter als ein Jahr zählt nicht. */
+export function minimumGap(attempts: readonly number[], now: number): number {
+  const recent = attempts.filter((t) => now - t < 365 * DAY).length;
+  return ([0, 7, 30][recent] ?? 90) * DAY;
+}
 
 export interface MemeReviewState {
   /** Aktive Nutzung in Sekunden, über alle Sitzungen. */
@@ -34,13 +40,13 @@ export function isMemeReviewEligible(config: MemeReviewConfig, state: MemeReview
   if (config.androidOnly && !context.isAndroid) return false;
   if (state.storeOpened || (config.showOnlyOnce && state.shown)) return false;
   if (state.activeSeconds < config.minActiveSeconds || state.completedActivities < config.minCompletedActivities) return false;
-  // Kürzlich nativ gefragt: dieselbe Sperrfrist wie für die nächste native Anfrage abwarten.
+  // Kürzlich nativ gefragt: erst eine Pause abwarten.
   const { nativeAttempts, now } = context;
   return nativeAttempts.length === 0 || now - Math.max(...nativeAttempts) >= minimumGap(nativeAttempts, now);
 }
 
 /**
- * Darf der native Dialog automatisch erscheinen? Zusätzlich gelten immer die Regeln aus reviewPrompt.ts.
+ * Darf der native Dialog automatisch erscheinen? Zusätzlich gelten immer die Regeln aus reviewState.ts.
  * Die Entscheidungen des Nutzers zählen auch nach dem Ende der Kampagne weiter.
  */
 export function allowsNativeReview(config: MemeReviewConfig, state: MemeReviewState, isAndroid: boolean, now: number): boolean {

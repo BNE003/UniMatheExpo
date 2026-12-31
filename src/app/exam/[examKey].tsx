@@ -47,9 +47,8 @@ import { appFont, displayFont, withAlpha } from '@/theme/tokens';
 import { haptics } from '@/features/haptics';
 import { MEME_REVIEW_CONFIG } from '@/config/memeReview';
 import { examCountsAsActivity } from '@/domain/memeReview';
-import { examEarnsReview } from '@/domain/reviewPrompt';
 import { recordLearningActivity } from '@/features/memeReview';
-import { requestReview } from '@/features/review';
+import { reviewManager, useReviewActivity } from '@/features/review';
 
 type Phase = 'intro' | 'running' | 'finished';
 
@@ -71,6 +70,26 @@ export default function ExamScreen() {
     solutionsViewed.current = count;
   }, []);
 
+  // Beendet und ernsthaft bearbeitet, unabhängig vom Ergebnis (ExamDetailView.recordCompletion).
+  const workedOn = useRef(new Set<number>());
+  const onWorkedOn = useCallback((index: number) => {
+    workedOn.current.add(index);
+  }, []);
+  useReviewActivity('exam', {
+    active: phase === 'running',
+    onEnd: () => {
+      if (!exam || exam.exercises.length === 0) return;
+      const { examMinimumTime, examShare } = reviewManager.config;
+      const duration = exam.exam.duration * 60;
+      const left = (endsAt - Date.now()) / 1000;
+      const elapsed = duration - left;
+      const share = workedOn.current.size / exam.exercises.length;
+      if ((elapsed >= examMinimumTime && share >= examShare) || elapsed >= duration * examShare) reviewManager.record({ kind: 'exam', id: examKey });
+      // Abgelaufene Zeit ist kein guter Moment.
+      return left > 0;
+    },
+  });
+
   const confirmEnd = useCallback(() => {
     Alert.alert(t('exam.inProgress'), t('exam.confirmEnd'), [
       { text: t('exam.continue'), style: 'cancel' },
@@ -83,14 +102,12 @@ export default function ExamScreen() {
   usePreventRemove(phase === 'running', confirmEnd);
 
   // endExam(): Klausur schließen
-  // Wer den Großteil der Klausur gelöst hat, hat gerade ein Erfolgserlebnis (ExamDetailView.endExam).
   useEffect(() => {
     if (phase !== 'finished') return;
     const result = { solvedCount: solvedCount.current, solutionsViewed: solutionsViewed.current, timeUp: Date.now() >= endsAt };
     if (examCountsAsActivity(MEME_REVIEW_CONFIG, result)) recordLearningActivity();
     router.back();
-    if (exam && examEarnsReview(exam.exercises.length, solvedCount.current)) requestReview('examFinished', 0.8);
-  }, [phase, exam, endsAt]);
+  }, [phase, endsAt]);
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
@@ -113,7 +130,7 @@ export default function ExamScreen() {
           }}
         />
       ) : (
-        <ExamPaper exam={exam} endsAt={endsAt} onRequestEnd={confirmEnd} onElapsed={() => setPhase('finished')} onSolvedCount={onSolvedCount} onSolutionsViewed={onSolutionsViewed} />
+        <ExamPaper exam={exam} endsAt={endsAt} onRequestEnd={confirmEnd} onElapsed={() => setPhase('finished')} onSolvedCount={onSolvedCount} onSolutionsViewed={onSolutionsViewed} onWorkedOn={onWorkedOn} />
       )}
     </View>
   );
@@ -218,6 +235,7 @@ function ExamPaper({
   onElapsed,
   onSolvedCount,
   onSolutionsViewed,
+  onWorkedOn,
 }: {
   exam: Exam;
   endsAt: number;
@@ -226,6 +244,8 @@ function ExamPaper({
   onSolvedCount: (count: number) => void;
   /** Anzahl der Aufgaben, deren Lösungsschritte alle einmal aufgeklappt waren */
   onSolutionsViewed: (count: number) => void;
+  /** Lösung angesehen oder Aufgabe als gelöst markiert */
+  onWorkedOn: (index: number) => void;
 }) {
   const c = useExamColors();
   const t = useT();
@@ -269,9 +289,10 @@ function ExamPaper({
     (index: number, step: number) => {
       const steps = openedSteps.current.get(index) ?? new Set<number>();
       openedSteps.current.set(index, steps.add(step));
+      onWorkedOn(index);
       onSolutionsViewed(exam.exercises.filter((e, i) => (openedSteps.current.get(i)?.size ?? 0) >= Math.max(1, e.solutionSteps.length)).length);
     },
-    [exam, onSolutionsViewed],
+    [exam, onSolutionsViewed, onWorkedOn],
   );
 
   const toggleSolution = useCallback((index: number) => {
@@ -297,13 +318,14 @@ function ExamPaper({
   }, [markStepOpened]);
 
   const toggleSolved = useCallback((index: number) => {
+    onWorkedOn(index);
     setSolved((prev) => {
       const next = new Set(prev);
       if (next.has(index)) next.delete(index);
       else next.add(index);
       return next;
     });
-  }, []);
+  }, [onWorkedOn]);
 
   const onCardLayout = useCallback((index: number, y: number) => {
     cardY.current[index] = y;

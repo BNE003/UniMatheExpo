@@ -2,7 +2,7 @@
  * Zentrale Konfiguration der einmaligen Meme-Bewertungskarte (nur Android).
  *
  * Kampagne beenden (z. B. wenn Android monetarisiert wird): `enabled` auf false setzen. Danach gilt
- * wieder allein die normale Bewertungslogik (domain/reviewPrompt.ts) – mit allen gespeicherten
+ * wieder allein die normale Bewertungslogik (domain/reviewManager.ts) – mit allen gespeicherten
  * Sperrfristen und Entscheidungen der Nutzer.
  */
 export interface MemeReviewConfig {
@@ -31,7 +31,7 @@ export const MEME_REVIEW_CONFIG: MemeReviewConfig = {
   minVideoShare: 0.5,
   minExamSolutionsViewed: 2,
   displayDelayMs: 1000,
-  nativeReviewCooldownDays: 14,
+  nativeReviewCooldownDays: 7,
   showOnlyOnce: true,
   androidOnly: true,
 };

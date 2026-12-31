@@ -9,11 +9,12 @@
  * Schritt rund eine Sekunde. Der neue Schritt wird erst eingeblendet, wenn beide Teile gesetzt sind,
  * damit nichts springt oder halb leer erscheint.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import type { LessonStep } from '@/content/types';
+import type { LessonReviewTracker } from '@/domain/lessonReviewTracker';
 import { useLang, useT } from '@/i18n';
 import { MathView, type RenderInfo } from '@/math/MathView';
 import { checkHtml, lessonStepSegments } from '@/math/templates';
@@ -25,7 +26,7 @@ import { hasSwiftVisual, SwiftVisual } from '@/visuals/SwiftVisual';
 
 import { DragTask, type DragMessage } from './DragTask';
 import { LessonVideoCard } from './LessonVideoCard';
-import { dragFeedbackHtml, freshTask, taskAction, taskHtml, type TaskState } from './taskHtml';
+import { dragFeedbackHtml, freshTask, isEvaluated, taskAction, taskHtml, type TaskState } from './taskHtml';
 
 const GAP = 20;
 /** Spätestens dann zeigen, auch wenn eine Rückmeldung des Renderers ausbleibt */
@@ -37,7 +38,39 @@ function estimateHeight(text: string) {
   return Math.max(24, lines * 17 * 1.55);
 }
 
-export function StepContent({ step, stepNumber, introVideoId }: { step: LessonStep; stepNumber: number; introVideoId?: string }) {
+/** Meldet Tipps auf die Grafik, ohne sie aufzuhalten; Wischen zählt nicht. */
+function TapCounter({ onTap, children }: { onTap: () => void; children: ReactNode }) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  // Auch ein abgebrochener Tipp zählt: So meldet Android ihn, wenn ein Gestenerkenner ihn übernommen hat.
+  const end = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+    const from = start.current;
+    start.current = null;
+    if (from && Math.hypot(pageX - from.x, pageY - from.y) < 6) onTap();
+  };
+  return (
+    <View
+      onTouchStart={({ nativeEvent: { pageX, pageY } }) => {
+        start.current = { x: pageX, y: pageY };
+      }}
+      onTouchEnd={end}
+      onTouchCancel={end}>
+      {children}
+    </View>
+  );
+}
+
+export function StepContent({
+  step,
+  stepNumber,
+  introVideoId,
+  tracker,
+}: {
+  step: LessonStep;
+  stepNumber: number;
+  introVideoId?: string;
+  /** Hält für die Bewertungsanfrage fest, was im Schritt bedient und beantwortet wurde */
+  tracker: LessonReviewTracker;
+}) {
   const { colors } = useTheme();
   const lang = useLang();
   const t = useT();
@@ -106,8 +139,16 @@ export function StepContent({ step, stepNumber, introVideoId }: { step: LessonSt
           style={segments.before ? undefined : styles.collapsed}
           onRendered={(info: RenderInfo) => setDoneBefore(info.html)}
         />
-        {step.visual && hasSwiftVisual(step.visual) && <SwiftVisual key={step.id} name={step.visual} />}
-        {figure && <AnimatedFigure key={stepNumber} spec={figure.spec} captions={figure.captions} />}
+        {step.visual && hasSwiftVisual(step.visual) && (
+          <TapCounter key={step.id} onTap={() => tracker.tapped('visual')}>
+            <SwiftVisual name={step.visual} onUsed={() => tracker.used('visual')} />
+          </TapCounter>
+        )}
+        {figure && (
+          <TapCounter key={stepNumber} onTap={() => tracker.tapped('visual')}>
+            <AnimatedFigure spec={figure.spec} captions={figure.captions} />
+          </TapCounter>
+        )}
         {step.video && <LessonVideoCard key={step.video.id} video={step.video} isIntro={step.video.id === introVideoId} />}
         {/* Immer vorhanden (bei leerem Inhalt 0 hoch), damit die WebView nicht neu geladen werden muss */}
         <MathView
@@ -125,16 +166,23 @@ export function StepContent({ step, stepNumber, introVideoId }: { step: LessonSt
                 ? undefined
                 : styles.collapsed
           }>
-          {task && isDrag && <DragTask key={step.id} task={task} onMessage={(message) => setWork({ ...current, message })} />}
+          {task && isDrag && <DragTask key={step.id} task={task} onMessage={(message) => setWork({ ...current, message })} onChecked={() => tracker.evaluated('task')} />}
           <MathView
             html={questionHtml}
             estimatedHeight={0}
             style={questionHtml ? (isDrag ? styles.belowBoard : undefined) : styles.empty}
             onRendered={(info: RenderInfo) => setDoneCheck(info.html)}
             onAction={(value) => {
-              if (value.startsWith('task:')) return setWork({ ...current, state: taskAction(current.state, value) });
+              if (value.startsWith('task:')) {
+                const state = taskAction(current.state, value);
+                if (task && isEvaluated(task, state)) tracker.evaluated('task');
+                return setWork({ ...current, state });
+              }
               const index = Number(value.replace('check:', ''));
-              if (value.startsWith('check:') && Number.isInteger(index)) setAnswer({ stepId: step.id, index });
+              if (value.startsWith('check:') && Number.isInteger(index)) {
+                tracker.evaluated('check');
+                setAnswer({ stepId: step.id, index });
+              }
             }}
           />
         </View>

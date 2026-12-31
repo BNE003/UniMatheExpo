@@ -24,6 +24,7 @@ import type { Font } from './swift/metrics';
 import { colorValue } from './swift/palette';
 import { Session } from './swift/session';
 import { symbols } from './swift/symbols';
+import { environment } from './swift/values';
 import type { A11y } from './swift/views';
 
 type Scheme = 'light' | 'dark';
@@ -38,13 +39,30 @@ function playHaptic(kind: string) {
 }
 
 /** Beim Umschalten auf einen anderen Schritt mit `key` neu anlegen, damit die Grafik von vorn beginnt. */
-export function SwiftVisual({ name }: { name: string }) {
+export function SwiftVisual({ name, onUsed }: { name: string; onUsed?: () => void }) {
+  useInteractionReport(onUsed);
   const [width, setWidth] = useState(0);
   return (
     <View onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width * 100) / 100)}>
       {width > 0 && <Stage name={name} width={width} />}
     </View>
   );
+}
+
+/** Regler, Auswahl und Knöpfe der Grafiken melden sich über `environment.lessonInteraction` (LessonSequenceKit.swift). */
+function useInteractionReport(onUsed?: () => void) {
+  const callback = useRef(onUsed);
+  useEffect(() => {
+    callback.current = onUsed;
+  });
+  useEffect(() => {
+    const silent = environment.lessonInteraction;
+    const reporter = { used: () => callback.current?.() };
+    environment.lessonInteraction = reporter;
+    return () => {
+      if (environment.lessonInteraction === reporter) environment.lessonInteraction = silent;
+    };
+  }, []);
 }
 
 function Stage({ name, width }: { name: string; width: number }) {

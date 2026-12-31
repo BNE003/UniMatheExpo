@@ -27,7 +27,8 @@ import {
 import { useTheme } from '@/theme/ThemeProvider';
 import { appFont } from '@/theme/tokens';
 import { recordLearningActivity } from '@/features/memeReview';
-import { requestReview } from '@/features/review';
+import { useLessonReview } from '@/features/review';
+import { getPlan } from '@/storage/learningPlan';
 
 export default function LessonScreen() {
   const { topicId, archive } = useLocalSearchParams<{ topicId: string; archive?: string }>();
@@ -57,6 +58,17 @@ export default function LessonScreen() {
   const [showProgress, setShowProgress] = useState(false);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  // Ohne Lektion bleibt die Liste leer und nichts wird gezählt.
+  const tracker = useLessonReview(
+    () => ({
+      id: `${isArchive ? 'archive/' : ''}${topicId}`,
+      steps: lesson?.steps.map((s) => s.id) ?? [],
+      chapters,
+      planned: !isArchive && (getPlan()?.selectedTopicIds.includes(topicId) ?? false),
+    }),
+    step,
+  );
 
   // Fortschrittsbalken nach kurzer Verzögerung einblenden (iOS: .delay(0.3))
   useEffect(() => {
@@ -89,7 +101,6 @@ export default function LessonScreen() {
     (isArchive ? finishArchiveLesson : finishLesson)(lang, topicId);
     recordLearningActivity();
     router.back();
-    requestReview('lessonCompleted', 0.6);
   };
 
   return (
@@ -106,7 +117,7 @@ export default function LessonScreen() {
       <View style={styles.flex}>
         <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Bewusst ohne key: Die Formel-WebViews bleiben über alle Schritte geladen und bekommen nur neuen Inhalt */}
-        <StepContent step={lesson.steps[step]} stepNumber={step + 1} introVideoId={introVideoId} />
+        <StepContent step={lesson.steps[step]} stepNumber={step + 1} introVideoId={introVideoId} tracker={tracker} />
         </ScrollView>
         {resumed !== null && (
           <ResumeHint
