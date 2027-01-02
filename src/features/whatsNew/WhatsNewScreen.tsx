@@ -6,7 +6,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeInRight, FadeOut, ZoomIn, useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInRight, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui';
@@ -20,10 +20,10 @@ import { ForcedScheme } from '@/theme/ThemeProvider';
 import { appFont } from '@/theme/tokens';
 
 import { ExerciseStack } from './ExerciseStack';
-import { Mountain } from './Mountain';
+import { SymbolOrbit } from './SymbolOrbit';
 import { TopicSphere } from './TopicSphere';
 import { VideoCarousel } from './VideoCarousel';
-import { keepRows, pageText, whatsNewPages, type BallState } from './rules';
+import { keepRows, pageText, whatsNewPages } from './rules';
 
 export function WhatsNewScreen({ onClose }: { onClose: () => void }) {
   const lang = useLang();
@@ -32,34 +32,19 @@ export function WhatsNewScreen({ onClose }: { onClose: () => void }) {
   const pages = whatsNewPages(lang);
   const topics = useMemo(() => allTopics(manifest.courses), []);
   const [index, setIndex] = useState(0);
-  const [ball, setBall] = useState<BallState>('idle');
 
   const page = pages[index];
-  const showsMountains = page === 'intro' || page === 'ball';
   const isLast = index === pages.length - 1;
-  const text = pageText(page, lang, ball, topics.length);
-
-  const go = (target: number) => {
-    setBall('idle');
-    setIndex(target);
-  };
+  const text = pageText(page, lang, topics.length);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (index > 0) {
-        setBall('idle');
-        setIndex(index - 1);
-      } else {
-        onClose();
-      }
+      if (index > 0) setIndex(index - 1);
+      else onClose();
       return true;
     });
     return () => sub.remove();
   }, [index, onClose]);
-
-  // Das Gebirge bleibt über die ersten beiden Seiten dasselbe.
-  const visible = useDerivedValue(() => withTiming(showsMountains ? 1 : 0, { duration: 420, easing: Easing.out(Easing.cubic) }), [showsMountains]);
-  const mountainStyle = useAnimatedStyle(() => ({ opacity: visible.get(), transform: [{ scale: 0.6 + 0.4 * visible.get() }] }));
 
   const buttonTitle =
     index === 0 ? t('Zeig mir, was neu ist', "Show me what's new") : isLast ? t('Jetzt entdecken', 'Start exploring') : t('Weiter', 'Continue');
@@ -72,7 +57,7 @@ export function WhatsNewScreen({ onClose }: { onClose: () => void }) {
         <View style={[styles.column, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
           <View style={styles.topBar}>
             <View style={styles.flex}>
-              <OnboardingHeader progress={(index + 1) / pages.length} showsBack={index > 0} onBack={() => go(index - 1)} lang={lang} />
+              <OnboardingHeader progress={(index + 1) / pages.length} showsBack={index > 0} onBack={() => setIndex(index - 1)} lang={lang} />
             </View>
             <Pressable
               accessibilityRole="button"
@@ -85,19 +70,11 @@ export function WhatsNewScreen({ onClose }: { onClose: () => void }) {
           </View>
 
           <View style={styles.stage}>
-            <Animated.View
-              style={[StyleSheet.absoluteFill, mountainStyle]}
-              pointerEvents={showsMountains ? 'auto' : 'none'}
-              importantForAccessibility={showsMountains ? 'auto' : 'no-hide-descendants'}>
-              <Mountain
-                active={showsMountains}
-                canDrop={page === 'ball'}
-                onRelease={() => setBall('rolling')}
-                onLanded={(deepest) => setBall(deepest ? 'deepest' : 'other')}
-                label={t('Drehbares Gebirge in 3D', 'Rotatable mountains in 3D')}
-                dropLabel={t('Kugel loslassen', 'Drop a ball')}
-              />
-            </Animated.View>
+            {page === 'intro' && (
+              <Animated.View entering={ZoomIn.duration(420)} exiting={FadeOut.duration(180)} style={StyleSheet.absoluteFill}>
+                <SymbolOrbit label={t('Mathe-Symbole kreisen um das UniMathe-Logo', 'Math symbols orbiting the UniMathe logo')} />
+              </Animated.View>
+            )}
             {page === 'topics' && (
               <Animated.View entering={ZoomIn.duration(420)} exiting={FadeOut.duration(180)} style={StyleSheet.absoluteFill}>
                 <TopicSphere topics={topics} lang={lang} label={t('Drehbare Kugel mit allen Themen', 'Rotatable globe with all topics')} />
@@ -123,11 +100,9 @@ export function WhatsNewScreen({ onClose }: { onClose: () => void }) {
           <View style={styles.bottom}>
             <Animated.View key={index} entering={FadeInRight.duration(320)} style={styles.text}>
               <HighlightTitle line1={text.line1} line2={text.line2} size={text.size} />
-              <Text style={[appFont(16, 'medium'), styles.copy, page === 'ball' && styles.ballCopy]} accessibilityLiveRegion={page === 'ball' ? 'polite' : 'none'}>
-                {text.copy}
-              </Text>
+              <Text style={[appFont(16, 'medium'), styles.copy]}>{text.copy}</Text>
             </Animated.View>
-            <PrimaryButton title={buttonTitle} onPress={() => (isLast ? onClose() : go(index + 1))} />
+            <PrimaryButton title={buttonTitle} onPress={() => (isLast ? onClose() : setIndex(index + 1))} />
           </View>
         </View>
       </View>
@@ -170,8 +145,6 @@ const styles = StyleSheet.create({
   bottom: { gap: 22, paddingHorizontal: 20, paddingBottom: 14 },
   text: { gap: 12 },
   copy: { color: 'rgba(255, 255, 255, 0.92)' },
-  // Platz für den längsten Text, damit sich das Gebirge beim Ergebnis nicht verschiebt
-  ballCopy: { minHeight: 80 },
   keep: { flex: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 20 },
   keepRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   keepIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: OB.yellow, alignItems: 'center', justifyContent: 'center' },

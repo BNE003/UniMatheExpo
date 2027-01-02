@@ -51,6 +51,11 @@ function RootStack() {
   }, []);
   // „Neu in UniMathe 2.0“ einmal beim Start vor der App; aus den Einstellungen liegt es später über ihr.
   const [whatsNew, setWhatsNew] = useState<'start' | 'again' | null>(() => (isWhatsNewPending() ? 'start' : null));
+  // Schon beim Anzeigen merken, nicht erst beim Schließen: Ein Absturz auf diesem Screen käme sonst bei jedem Start wieder.
+  const showsWhatsNewAtStart = fontsReady && onboardingDone && whatsNew === 'start';
+  useEffect(() => {
+    if (showsWhatsNewAtStart) markWhatsNewSeen();
+  }, [showsWhatsNewAtStart]);
   const openWhatsNew = useCallback(() => setWhatsNew('again'), []);
   const closeWhatsNew = useCallback(() => {
     markWhatsNewSeen();

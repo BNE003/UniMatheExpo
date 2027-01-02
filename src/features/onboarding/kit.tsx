@@ -178,18 +178,20 @@ export function OnboardingTitle({ title, subtitle }: { title: string; subtitle?:
 }
 
 /** Zweizeilige Überschrift, zweite Zeile gelb hinterlegt (OnboardingHighlightTitle). */
-export function HighlightTitle({ line1, line2, size = 36 }: { line1: string; line2: string; size?: number }) {
+export function HighlightTitle({ line1, line2, size = 36 }: { line1: string; line2?: string; size?: number }) {
   const font = [displayFont(size), { letterSpacing: -size * 0.04 }];
   return (
-    <View style={styles.highlight} accessible accessibilityRole="header" accessibilityLabel={`${line1} ${line2}`}>
+    <View style={styles.highlight} accessible accessibilityRole="header" accessibilityLabel={line2 ? `${line1} ${line2}` : line1}>
       <Text style={[font, styles.white]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
         {line1}
       </Text>
-      <View style={styles.highlightLine}>
-        <Text style={[font, { color: OB.navy }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-          {line2}
-        </Text>
-      </View>
+      {line2 && (
+        <View style={styles.highlightLine}>
+          <Text style={[font, { color: OB.navy }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {line2}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

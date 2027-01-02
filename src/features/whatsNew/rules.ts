@@ -13,38 +13,33 @@ export const EDITION = '2.0';
 /** Einmal je Ausgabe und nur für alle, die das Onboarding schon hinter sich haben. */
 export const isPending = (seenEdition: string | null, onboardingComplete: boolean) => onboardingComplete && seenEdition !== EDITION;
 
-export type WhatsNewPage = 'intro' | 'ball' | 'topics' | 'exercises' | 'videos' | 'keep';
+export type WhatsNewPage = 'intro' | 'topics' | 'exercises' | 'videos' | 'keep';
 
 /** Die neuen Aufgaben gibt es bisher nur auf Deutsch. */
 export const whatsNewPages = (lang: Lang): WhatsNewPage[] =>
-  lang === 'en' ? ['intro', 'ball', 'topics', 'videos', 'keep'] : ['intro', 'ball', 'topics', 'exercises', 'videos', 'keep'];
-
-/** Stand der Kugel: liegt noch keine, rollt sie, oder liegt sie im tiefsten bzw. einem anderen Tal? */
-export type BallState = 'idle' | 'rolling' | 'deepest' | 'other';
+  lang === 'en' ? ['intro', 'topics', 'videos', 'keep'] : ['intro', 'topics', 'exercises', 'videos', 'keep'];
 
 export interface PageText {
   line1: string;
-  line2: string;
+  /** Gelb hinterlegte zweite Zeile; die Startseite hat keine. */
+  line2?: string;
   copy: string;
   /** Schriftgröße der Überschrift */
   size: number;
 }
 
-export function pageText(page: WhatsNewPage, lang: Lang, ball: BallState, topicCount: number): PageText {
+export function pageText(page: WhatsNewPage, lang: Lang, topicCount: number): PageText {
   const t = (de: string, en: string) => (lang === 'en' ? en : de);
   switch (page) {
     case 'intro':
       return {
         line1: 'UniMathe 2.0',
-        line2: t('Mathe in Bewegung.', 'Math in motion.'),
         copy: t(
-          'UniMathe ist viel besser geworden. Dreh das Gebirge mit dem Finger und schau dich um.',
-          'UniMathe has become a lot better. Spin the mountains with your finger and take a look around.',
+          'UniMathe ist viel besser geworden. Über 500 neue Grafiken warten in den Lektionen.',
+          'UniMathe has become a lot better. The lessons are full of graphics to play with.',
         ),
         size: 38,
       };
-    case 'ball':
-      return { ...ballText(ball, t), size: 34 };
     case 'topics':
       return {
         line1: t(`${topicCount} Themen`, `${topicCount} topics,`),
@@ -81,38 +76,6 @@ export function pageText(page: WhatsNewPage, lang: Lang, ball: BallState, topicC
           "Thank you for learning with UniMathe. Everything you've worked for comes with you.",
         ),
         size: 32,
-      };
-  }
-}
-
-function ballText(ball: BallState, t: (de: string, en: string) => string): Omit<PageText, 'size'> {
-  switch (ball) {
-    case 'deepest':
-      return {
-        line1: t('Gefunden:', 'You found'),
-        line2: t('das tiefste Tal!', 'the deepest valley!'),
-        copy: t(
-          'Die Kugel folgt immer dem steilsten Weg bergab, also dem negativen Gradienten. Über 500 neue Grafiken warten in den Lektionen.',
-          'The ball always takes the steepest way down, which is the negative gradient. The lessons are full of graphics to play with.',
-        ),
-      };
-    case 'other':
-      return {
-        line1: t('Ein Tal, aber', 'A valley, but'),
-        line2: t('nicht das tiefste.', 'not the deepest.'),
-        copy: t(
-          'Der Startpunkt entscheidet, wo die Kugel landet. Dreh das Gebirge und versuch eine andere Stelle.',
-          'The starting point decides where the ball ends up. Spin the mountains and try another spot.',
-        ),
-      };
-    default:
-      return {
-        line1: t('Triff das', 'Find the'),
-        line2: t('tiefste Tal.', 'deepest valley.'),
-        copy:
-          ball === 'rolling'
-            ? t('Sie rollt …', 'Rolling …')
-            : t('Tipp ins Gebirge und lass eine Kugel los. Wo landet sie?', 'Tap the mountains to drop a ball. Where will it end up?'),
       };
   }
 }
